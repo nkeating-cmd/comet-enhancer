@@ -145,15 +145,28 @@ gate("sidecar-tmp", sidecar_ok,
 # it - not only in a file nobody opens.
 _pub_missing = [f for f in ("LICENSE", "THIRD-PARTY-NOTICES.md")
                 if not os.path.isfile(os.path.join(ROOT, f))]
+
+# LICENSE must stay a VERBATIM MIT template, because GitHub classifies it with the `licensee`
+# gem, which matches against known templates on a similarity threshold. v0.11.5 shipped with ~15
+# lines of third-party caveat appended after a "---": the file read fine to a human, the README
+# said MIT, and GitHub still reported NOASSERTION / "Other" with no licence badge and no entry in
+# licence-filtered search. Caveats belong in THIRD-PARTY-NOTICES.md and the README, never here.
+_lic = read("LICENSE").strip() if os.path.isfile(os.path.join(ROOT, "LICENSE")) else ""
+_lic_clean = (_lic.startswith("MIT License")
+              and _lic.endswith("OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER "
+                                "DEALINGS IN THE\nSOFTWARE.")
+              and len(_lic.splitlines()) <= 25)
 _nc_labelled = ("NON-COMMERCIAL" in read("ui", "index.html").upper()
                 and "NON-COMMERCIAL" in read("ui", "app.js").upper())
 _nc_not_default = 'value="liveaction2x" selected' not in read("ui", "index.html")
-gate("public-ready", not _pub_missing and _nc_labelled and _nc_not_default,
+gate("public-ready", not _pub_missing and _nc_labelled and _nc_not_default and _lic_clean,
      "; ".join(filter(None, [
          ("missing " + ", ".join(_pub_missing)) if _pub_missing else "",
+         "" if _lic_clean else "LICENSE is not a verbatim MIT template - GitHub will report "
+                               "NOASSERTION and show no licence badge",
          "" if _nc_labelled else "the NC model is not labelled in the UI",
          "" if _nc_not_default else "the NC model is the DEFAULT",
-     ])) or "LICENSE + notices present, NC model labelled and not default")
+     ])) or "LICENSE verbatim-MIT + notices present, NC model labelled and not default")
 
 # ---- 8c. no personal data in TRACKED files -------------------------------------------
 # git ls-files, not a filesystem walk: what matters is exactly what a public commit would carry.

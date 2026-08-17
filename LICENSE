@@ -19,17 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This licence covers the Comet Enhancer source code in this repository ONLY.
-
-It does NOT cover the third-party runtimes, plugins and neural-network model
-weights that the application downloads at run time. Those carry their own
-licences -- including GPL-3.0, GPL-2.0, LGPL-2.1 and, for one model, a
-NON-COMMERCIAL Creative Commons licence that binds your USE of it, not merely
-its redistribution.
-
-None of those components are contained in, or redistributed by, this
-repository. Read THIRD-PARTY-NOTICES.md before using this software
-commercially.
