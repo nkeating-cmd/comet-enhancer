@@ -1,0 +1,417 @@
+/* Comet Enhancer — liquid glass v2 (desktop sizing).
+   Evolved from Comet Downloader popup.css: deeper layered blur, larger radii,
+   specular edges, same accent family. */
+
+:root {
+  --accent: #7c6bf6;
+  --accent-soft: rgba(124, 107, 246, 0.16);
+  --accent-glow: rgba(124, 107, 246, 0.35);
+  --bg: #0c0a14;
+  --surface: rgba(255, 255, 255, 0.045);
+  --surface-2: rgba(255, 255, 255, 0.07);
+  --border-glass: rgba(255, 255, 255, 0.09);
+  /* Interactive field boundaries only. WCAG 1.4.11 wants 3:1 for a UI component boundary and
+     --border-glass measures ~1.28:1 on a card. Decorative borders keep --border-glass. */
+  --border-field: rgba(255, 255, 255, 0.34);
+  --border-spec: rgba(255, 255, 255, 0.22);
+  --text: #ecebf4;
+  --text-secondary: #b6b3c9;
+  /* MEASURED against the real composited card surface (--surface over --bg = #17151f), not
+     against --bg. The old #7d7a92 came to 4.36:1 and failed AA for normal text - and this is
+     the token behind almost every hint, file-meta, batch row and dim label in the app, so it
+     was the single most widespread contrast failure here. #8f8ca4 = 5.55:1 on the card and
+     6.4:1 on the darker rgba(0,0,0,.3) panels. */
+  --text-tertiary: #8f8ca4;
+  /* Accent text sitting on an accent TINT. Plain --accent on --accent-soft is 3.77:1 in a card
+     and 3.34:1 in a nested section - both fail. This is 6.38:1 / 5.65:1. The same problem was
+     already found and fixed once for .mode-btn.active; the badge was missed. */
+  --accent-text: #a99dff;
+  --success: #3ecf8e;
+  --warn: #f5a524;
+  --danger: #ef6464;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --blur: 22px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+body {
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px; line-height: 1.5;
+  background: var(--bg); color: var(--text);
+  display: flex; flex-direction: column;   /* header + status + main stack; main fills the rest */
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ambient glow behind the glass */
+.bg-glow {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 500px at 15% -10%, rgba(124,107,246,0.22), transparent 60%),
+    radial-gradient(700px 420px at 95% 15%, rgba(62,207,142,0.10), transparent 60%),
+    radial-gradient(800px 600px at 50% 110%, rgba(124,107,246,0.12), transparent 60%);
+}
+
+.mono { font-variant-numeric: tabular-nums; font-family: Consolas, monospace; font-size: 12.5px; }
+
+/* ---- header ---- */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 22px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  border-bottom: 1px solid var(--border-glass);
+  backdrop-filter: blur(var(--blur)) saturate(1.4);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { width: 22px; height: 22px; color: var(--accent); filter: drop-shadow(0 0 8px var(--accent-glow)); }
+.brand h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.app-version { font-size: 11px; color: var(--text-tertiary); border: 1px solid var(--border-glass); border-radius: 999px; padding: 1px 8px; }
+.env { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-secondary); }
+.env-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary); display: inline-block; margin-left: 10px; }
+.env-dot.ok { background: var(--success); box-shadow: 0 0 6px rgba(62,207,142,0.5); }
+.env-dot.bad { background: var(--danger); }
+.env-dot.warn { background: var(--warn); }
+
+/* ---- status bar ---- */
+.status-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 10px 22px 0; padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border-glass);
+  backdrop-filter: blur(var(--blur));
+  font-size: 13px;
+}
+.status-bar.error { color: var(--danger); border-color: rgba(239,100,100,0.35); }
+.status-bar.success { color: var(--success); border-color: rgba(62,207,142,0.35); }
+.status-bar.warn { color: var(--warn); border-color: rgba(245,165,36,0.35); }
+.dismiss-btn { background: none; border: none; color: inherit; opacity: 0.5; font-size: 17px; cursor: pointer; }
+.dismiss-btn:hover { opacity: 1; }
+
+/* ---- layout ---- */
+main {
+  /* minmax(0,..) everywhere: grid items default to min-content width, which let
+     long content overflow and clip the section boxes (v0.2.0 layout bug). */
+  display: grid; grid-template-columns: minmax(380px, 46%) minmax(0, 1fr); gap: 18px;
+  padding: 18px 22px 22px;
+  /* fill the space left after the (variable-height) header + status bar, instead of a
+     hardcoded calc(100vh - 64px) that clipped the panes' bottoms in a short window. */
+  flex: 1 1 auto; min-height: 0; overflow: hidden;
+}
+.pane { overflow-y: auto; overflow-x: hidden; padding-right: 4px; min-width: 0; min-height: 0; }
+@media (max-width: 1020px) {
+  body { overflow: auto; }
+  /* single column: let the whole body scroll as one, panes size to content */
+  main { grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; overflow: visible; }
+  .pane { overflow: visible; }
+}
+.pane::-webkit-scrollbar { width: 9px; }
+.pane::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 8px; }
+
+/* ---- cards (the glass) ---- */
+.card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin-bottom: 16px;
+  backdrop-filter: blur(var(--blur)) saturate(1.5);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.35), inset 0 1px 0 var(--border-spec);
+}
+.card h3 { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* drop zone */
+.drop-zone { text-align: center; padding: 34px 18px; transition: border-color 0.2s, background 0.2s; }
+.drop-zone.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop-zone svg { width: 38px; height: 38px; color: var(--text-tertiary); margin-bottom: 10px; }
+.drop-zone p { color: var(--text-secondary); margin-bottom: 12px; }
+.file-name { font-weight: 600; font-size: 15px; word-break: break-all; }
+.file-meta { color: var(--text-tertiary); font-size: 12.5px; margin: 6px 0 10px; }
+
+/* buttons */
+button { font-family: inherit; cursor: pointer; }
+.primary {
+  background: linear-gradient(180deg, rgba(124,107,246,0.9), rgba(104,87,226,0.9));
+  color: #fff; border: 1px solid rgba(255,255,255,0.18);
+  border-radius: var(--radius-sm); padding: 10px 18px; font-size: 13.5px; font-weight: 600;
+  box-shadow: 0 6px 18px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.25);
+  transition: transform 0.06s, box-shadow 0.2s;
+}
+.primary:hover { box-shadow: 0 8px 24px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.3); }
+.primary:active { transform: translateY(1px); }
+.primary:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.primary.alt { background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.06)); color: var(--text); }
+.danger { background: rgba(239,100,100,0.15); color: var(--danger); border: 1px solid rgba(239,100,100,0.4); border-radius: var(--radius-sm); padding: 10px 18px; font-size: 13.5px; font-weight: 600; }
+.link-btn { background: none; border: none; color: var(--accent); font-size: 12.5px; padding: 4px 6px; }
+.link-btn:hover { text-decoration: underline; }
+.link-btn:disabled { color: var(--text-tertiary); cursor: default; text-decoration: none; }
+.btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+/* slider */
+.slider-row { display: flex; align-items: center; gap: 12px; }
+input[type="range"] { flex: 1; accent-color: var(--accent); height: 4px; }
+.hint { color: var(--text-tertiary); font-size: 12px; margin-top: 8px; }
+.hint-inline { color: var(--text-tertiary); font-size: 11.5px; font-weight: 400; }
+
+/* progress */
+.progress-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.progress-track { width: 100%; height: 6px; border-radius: 6px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.progress-fill { height: 100%; width: 0%; border-radius: 6px;
+  background: linear-gradient(90deg, var(--accent), #9d8df8);
+  box-shadow: 0 0 12px var(--accent-glow); transition: width 0.3s; }
+.progress-fill.indeterminate { width: 35% !important; animation: slide 1.2s ease-in-out infinite alternate; }
+@keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
+.progress-detail { color: var(--text-tertiary); font-size: 12px; margin-top: 8px; min-height: 16px; }
+
+/* presets */
+.preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.preset-card {
+  text-align: left; padding: 14px 16px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border-glass);
+  backdrop-filter: blur(var(--blur)) saturate(1.5); color: var(--text);
+  box-shadow: inset 0 1px 0 var(--border-spec);
+  transition: border-color 0.15s, background 0.15s;
+}
+.preset-card:hover { border-color: var(--accent); }
+.preset-card.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), inset 0 1px 0 var(--border-spec); }
+.preset-card strong { display: block; font-size: 13.5px; margin-bottom: 4px; }
+.preset-card span { font-size: 12px; color: var(--text-tertiary); line-height: 1.4; }
+
+/* sections / accordion */
+.section {
+  background: var(--surface); border: 1px solid var(--border-glass);
+  border-radius: var(--radius); margin-bottom: 12px;
+  backdrop-filter: blur(var(--blur)) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--border-spec);
+}
+.section summary {
+  cursor: pointer; list-style: none; padding: 13px 18px;
+  font-size: 13px; font-weight: 600; color: var(--text-secondary);
+  display: flex; align-items: center; gap: 8px;
+}
+.section summary::before { content: "›"; color: var(--text-tertiary); transition: transform 0.15s; }
+.section[open] summary::before { transform: rotate(90deg); }
+.section > :not(summary) { padding: 2px 18px 16px; }
+/* label.check and .link-btn define their own padding, which ties on specificity
+   and (being later in the sheet) strips the section's 18px inset - checkboxes
+   ended up on the card edge. Re-apply the inset explicitly for direct children. */
+.section > label.check { padding: 6px 18px 14px; }
+.section > .link-btn { margin: 0 12px 14px; }
+.section button.primary { margin-top: 12px; }   /* e.g. Install AI pack after its blurb */
+.badge { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+  background: var(--accent-soft); color: var(--accent-text); border-radius: 999px; padding: 2px 8px; }
+.badge.warn { background: rgba(245,165,36,0.15); color: var(--warn); }
+.badge.ok { background: rgba(62,207,142,0.15); color: var(--success); }
+
+/* form bits */
+.grid2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px 16px; align-items: start; }
+/* checkbox rows sit a touch lower so a 2x2 block of toggles lines up tidily under selects */
+.grid2 > label.check { min-height: 34px; }
+label { display: block; font-size: 12.5px; color: var(--text-secondary); min-width: 0; overflow-wrap: break-word; }
+select, input[type="text"], input[type="number"] {
+  width: 100%; min-width: 0; margin-top: 5px; padding: 8px 10px;
+  background: rgba(0,0,0,0.3); color: var(--text);
+  /* --border-field, not --border-glass. MEASURED: the glass border composites to ~1.28:1
+     against the card surface and the field fill to ~1.05:1, both far under the 3:1 that
+     WCAG 1.4.11 asks of a UI component boundary - so the only thing reliably marking where
+     a field starts was the chevron. This is 3.1:1 and still reads as glass. */
+  border: 1px solid var(--border-field); border-radius: var(--radius-sm);
+  font-size: 13px; font-family: inherit;
+}
+/* The UA default placeholder colour is tuned for a light background and renders close to
+   invisible on a near-black field. Never left to the WebView2 stylesheet. opacity:1 because
+   Firefox/Gecko dims placeholders by default on top of the colour. */
+::placeholder { color: var(--text-tertiary); opacity: 1; }
+select:focus, input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* Custom dropdown chevron at a consistent position (the native arrow sat too far right). */
+select {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b6b3c9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 13px;
+}
+label.check { display: flex; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
+label.check input { width: 15px; height: 15px; accent-color: var(--accent); }
+label.check em { color: var(--text-tertiary); font-style: normal; font-size: 11.5px; }
+.row { display: flex; gap: 8px; align-items: center; margin-top: 5px; }
+.row input { margin-top: 0; }
+
+/* logo (rendered PNG - identical to the window/taskbar icon) */
+.brand .logo { width: 30px; height: 30px; border-radius: 8px;
+  filter: drop-shadow(0 0 10px var(--accent-glow)); }
+
+/* recents */
+.recent-row { margin-top: 14px; font-size: 12px; color: var(--text-tertiary); text-align: left; }
+.recent-label { margin-right: 6px; }
+.recent-chip {
+  display: inline-block; margin: 3px 6px 0 0; padding: 3px 10px;
+  background: var(--surface-2); border: 1px solid var(--border-glass); border-radius: 999px;
+  color: var(--text-secondary); font-size: 11.5px; cursor: pointer; max-width: 220px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
+}
+.recent-chip:hover { border-color: var(--accent); color: var(--text); }
+
+/* profiles */
+.profile-bar { padding: 14px 18px; }
+.profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.profile-head h3 { margin-bottom: 0; }
+.profile-head .row { margin-top: 0; flex: 0 1 320px; }
+.profile-chips { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-chips:empty { display: none; }
+.profile-chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 7px 5px 12px;
+  background: var(--surface-2); border: 1px solid var(--border-glass); border-radius: 999px;
+  color: var(--text); font-size: 12.5px; cursor: pointer;
+}
+.profile-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.profile-chip .del {
+  background: none; border: none; color: var(--text-tertiary); font-size: 13px;
+  line-height: 1; padding: 2px 4px; border-radius: 50%;
+}
+.profile-chip .del:hover { color: var(--danger); }
+
+/* ---- Video | Images mode toggle ---- */
+.mode-toggle {
+  display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px;
+  background: var(--surface); border: 1px solid var(--border-glass); border-radius: 999px;
+  backdrop-filter: blur(var(--blur)) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--border-spec);
+}
+.mode-btn {
+  background: none; border: none; color: var(--text-secondary); font-family: inherit;
+  font-size: 13px; font-weight: 600; padding: 7px 22px; border-radius: 999px;
+  transition: background 0.15s, color 0.15s;
+}
+.mode-btn:hover { color: var(--text); }
+/* Solid, slightly darker than .primary's gradient top: white-on-accent needs >=4.5:1 at 13px and
+   the .primary top stop (#7c6bf6) only reaches 3.9:1. Same accent family, AA-clean. */
+.mode-btn.active {
+  background: linear-gradient(180deg, #7060f0, #6050d6); color: #fff;
+  box-shadow: 0 4px 14px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.mode-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- image before/after wipe ---- */
+.compare-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; gap: 3px; padding: 3px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-glass); border-radius: 999px; }
+.seg-btn { background: none; border: none; color: var(--text-secondary); font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+.seg-btn:hover { color: var(--text); }
+.seg-btn.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Both images are the SAME aspect ratio (an upscale preserves it), so the clipped 'before' can be
+   pinned to height:100% and its width lands exactly on the wrap's - which is what makes the wipe
+   line up without measuring anything in JS. */
+.compare-wrap {
+  position: relative; width: 100%; line-height: 0;
+  border: 1px solid var(--border-glass); border-radius: var(--radius-sm);
+  background: rgba(0,0,0,0.35); overflow: hidden; min-height: 40px;
+}
+.compare-wrap img { display: block; }
+#img-after { width: 100%; height: auto; }
+.compare-clip { position: absolute; top: 0; left: 0; height: 100%; width: 50%; overflow: hidden; }
+.compare-clip img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; }
+.compare-handle { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); pointer-events: none; }
+.compare-legend { display: flex; justify-content: space-between; color: var(--text-tertiary); font-size: 11.5px; margin-top: 2px; }
+#img-wipe { width: 100%; margin-top: 10px; }
+#img-compare-note { color: var(--text-tertiary); }
+
+/* ---- source preview on the image card ----
+   Capped by height, not width: a portrait scan given free rein pushes Enhance below the fold, and
+   the card exists to show you the picture, not to be the picture. */
+.img-preview-wrap {
+  margin: 10px 0 6px; line-height: 0; text-align: center;
+  border: 1px solid var(--border-glass); border-radius: var(--radius-sm);
+  background: rgba(0,0,0,0.35); overflow: hidden;
+}
+#img-preview { max-width: 100%; max-height: 260px; width: auto; height: auto; display: inline-block; }
+#img-preview-note { color: var(--text-tertiary); margin-top: 4px; }
+
+/* ---- batch ---- */
+.batch-list {
+  max-height: 190px; overflow-y: auto; margin: 8px 0;
+  border: 1px solid var(--border-glass); border-radius: var(--radius-sm);
+  background: rgba(0,0,0,0.25);
+}
+.batch-row {
+  display: flex; align-items: baseline; gap: 8px; padding: 4px 9px;
+  font-size: 11.5px; border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.batch-row:last-child { border-bottom: none; }
+.batch-row .n { color: var(--text-tertiary); font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
+.batch-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+.batch-row .sz { color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.batch-row.flag .nm { color: var(--warn); }
+.batch-row.bad .nm { color: var(--danger); }
+.batch-row.doing { background: var(--accent-soft); }
+.batch-row.doing .nm { color: var(--text); font-weight: 600; }
+/* Was an undefined token with a #4ade80 fallback, so this silently painted the only "done" tick
+   in the app a different green from every other success indicator (--success #3ecf8e). The
+   fallback meant it never looked broken, just inconsistent, and never tripped a lint.
+   The old token name is deliberately not written anywhere in this file - tools/check.py greps
+   for it, and a comment quoting it would defeat the gate. */
+.batch-row.done .n::after { content: " ✓"; color: var(--success); }
+.batch-row.failed .n::after { content: " ✕"; color: var(--danger); }
+.batch-more { padding: 5px 9px; font-size: 11px; color: var(--text-tertiary); }
+#img-batch-progress { margin-top: 10px; }
+#img-batch-outdir { color: var(--text-tertiary); }
+.batch-summary {
+  margin-top: 10px; padding: 9px 11px; font-size: 12px;
+  border: 1px solid var(--border-glass); border-radius: var(--radius-sm);
+  background: rgba(0,0,0,0.25);
+}
+.batch-summary h4 { margin: 0 0 6px; font-size: 12.5px; }
+.batch-summary ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-secondary); }
+.batch-summary li { margin-bottom: 3px; }
+.batch-summary .err { color: var(--danger); }
+
+/* megapixel flag on the image source card */
+.mp-flag { color: var(--warn); }
+.mp-flag.bad { color: var(--danger); }
+
+.dim { color: var(--text-tertiary); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* The recent-file and profile chips are role="button" spans (a real <button> can't wrap the
+   profile chip's delete <button>). Spans get no UA focus ring, so without this a keyboard user
+   can now REACH them but cannot see where they are - which is a worse state than before. */
+.recent-chip:focus-visible, .profile-chip:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Windows High Contrast. Everything in this UI signals state with colour and translucency -
+   .active borders, badge tints, the env dots - and WHCM discards all of it, collapsing the
+   whole app to one flat pair of system colours with no way to tell an installed pack from a
+   missing one, or a selected preset from an unselected one. System colours + real borders
+   restore the distinctions. Nothing here affects the normal (non-WHCM) rendering. */
+@media (forced-colors: active) {
+  .badge, .env-dot, .preset-card, .profile-chip, .recent-chip, .batch-row {
+    border: 1px solid ButtonBorder;
+    forced-color-adjust: none;
+  }
+  .badge { background: Canvas; color: CanvasText; }
+  .badge.ok { background: Canvas; color: CanvasText; border-color: Highlight; }
+  .badge.warn { background: Canvas; color: CanvasText; border-style: dashed; }
+  /* The dots carry ffmpeg / GPU / HDR status and are pure background-colour, so under WHCM
+     they would all render identically. Shape does the work instead of colour. */
+  .env-dot { background: Canvas; border: 2px solid CanvasText; }
+  .env-dot.ok { background: Highlight; border-color: Highlight; }
+  .env-dot.bad { background: Canvas; border-style: dashed; }
+  .preset-card.active, .profile-chip.active, .seg-btn.active, .mode-btn.active {
+    outline: 3px solid Highlight; outline-offset: -3px;
+  }
+  /* The select chevron is an inline SVG data-URI with a hard-coded stroke that WHCM cannot
+     repaint, so it disappears against the forced background. Drop it and let the UA draw one. */
+  select { background-image: none; }
+  .progress-fill { background: Highlight; }
+  .batch-row.done .n::after, .batch-row.failed .n::after { color: CanvasText; }
+}
+
+[hidden] { display: none !important; }

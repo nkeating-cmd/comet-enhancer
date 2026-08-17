@@ -1,0 +1,49 @@
+# --- Build / packaging artefacts ---
+dist/
+build/
+dist-archive/
+bin/
+*.spec.bak
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# --- Runtime state / logs / caches ---
+settings.json
+gpu_cache.json
+*.log
+enhancer.log
+
+# --- OS / editor / OneDrive ---
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- Secrets / credentials (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets.json
+credentials.json
+
+# --- PyInstaller regenerates this on every build; build.ps1 is authoritative ---
+*.spec
+
+# Manual point-in-time backups (e.g. design.md.bak-boundary-20260730)
+*.bak-*
+
+# Git history bundles. These contain the FULL private history and must never be
+# committed to a public repo.
+*.bundle

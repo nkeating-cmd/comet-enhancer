@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Comet Enhancer</title>
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header>
+  <div class="brand">
+    <img class="logo" src="logo.png" alt="" aria-hidden="true" />
+    <h1>Comet Enhancer</h1>
+    <span id="app-version" class="app-version"></span>
+  </div>
+  <div class="env" id="env-line">
+    <span class="env-dot" id="dot-ffmpeg" title="ffmpeg"></span>ffmpeg
+    <span class="env-dot" id="dot-gpu" title="GPU encoder"></span><span id="gpu-name">GPU</span>
+    <span class="env-dot" id="dot-hdr" title="libplacebo / HDR"></span>HDR
+    <button id="open-log" class="link-btn" type="button">Log</button>
+    <button id="copy-diag" class="link-btn" type="button"
+            title="Copy the environment, GPU state and the tail of the log to the clipboard - paste this into a bug report">Diagnostics</button>
+  </div>
+</header>
+
+<div id="status-bar" class="status-bar" hidden>
+  <span id="status-text"></span>
+  <button id="status-dismiss" class="dismiss-btn" type="button" aria-label="Dismiss">&times;</button>
+</div>
+
+<main>
+  <!-- LEFT: source / preview / progress -->
+  <section class="pane pane-left">
+    <div class="mode-toggle" role="tablist" aria-label="Enhance mode">
+      <button id="mode-video" class="mode-btn active" type="button" role="tab" aria-selected="true" aria-controls="video-left">Video</button>
+      <button id="mode-images" class="mode-btn" type="button" role="tab" aria-selected="false" aria-controls="images-left">Images</button>
+    </div>
+
+    <div id="video-left">
+    <div id="drop-zone" class="card drop-zone">
+      <div id="drop-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p><strong>Drop a video here</strong> or</p>
+        <button id="browse-btn" class="primary" type="button">Browse…</button>
+      </div>
+      <div id="file-card" hidden>
+        <div class="file-name" id="file-name"></div>
+        <div class="file-meta" id="file-meta"></div>
+        <button id="change-file" class="link-btn" type="button">Change file</button>
+      </div>
+      <div id="recent-row" class="recent-row" hidden>
+        <span class="recent-label">Recent:</span>
+        <span id="recent-list"></span>
+      </div>
+    </div>
+
+    <div class="card" id="preview-card" hidden>
+      <h3>Preview point</h3>
+      <div class="slider-row">
+        <input type="range" id="preview-start" min="0" max="90" value="20" />
+        <span id="preview-start-label" class="mono">20%</span>
+      </div>
+      <p class="hint">30-second test render from this point — always preview before a full run.</p>
+      <div class="btn-row">
+        <button id="preview-btn" class="primary" type="button" title="Render 30 seconds from the preview point with the current settings">Preview 30 s</button>
+        <button id="compare-btn" class="primary alt" type="button" title="Render a 30 s before/after side-by-side from the preview point. Includes the AI result when an AI model is selected.">Compare A/B</button>
+        <button id="render-btn" class="primary alt" type="button" title="Render the whole file (Esc cancels)">Full render</button>
+        <button id="cancel-btn" class="danger" type="button" title="Stop the current job (Esc)" hidden>Cancel</button>
+      </div>
+      <p class="hint mono" id="output-name"></p>
+      <div class="row" id="range-row" style="margin-top:8px;align-items:center;gap:6px;flex-wrap:wrap">
+        <span class="hint" style="margin:0">Or enhance a range</span>
+        <input type="text" id="range-start" class="mono" style="width:5em" placeholder="0:00" title="Start (m:ss, or seconds)" />
+        <span class="hint" style="margin:0">→</span>
+        <input type="text" id="range-end" class="mono" style="width:5em" placeholder="end" title="End (m:ss, or seconds; blank = to end)" />
+        <button id="range-btn" class="link-btn" type="button" title="Render just this segment to a final file">Render range</button>
+      </div>
+    </div>
+    </div><!-- /#video-left -->
+
+    <div id="images-left" hidden>
+      <div id="img-drop-zone" class="card drop-zone">
+        <div id="img-drop-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <p><strong>Drop a photo, scan or folder here</strong> or</p>
+          <div class="btn-row" style="justify-content:center">
+            <button id="img-browse-btn" class="primary" type="button">Browse…</button>
+            <button id="img-browse-folder-btn" class="primary alt" type="button" title="Pick a folder and enhance every image in it, one after another">Browse folder…</button>
+          </div>
+        </div>
+        <div id="img-file-card" hidden>
+          <div class="file-name" id="img-file-name"></div>
+          <div class="file-meta" id="img-file-meta"></div>
+          <div id="img-preview-wrap" class="img-preview-wrap" hidden>
+            <img id="img-preview" alt="Preview of the loaded image" />
+          </div>
+          <p class="hint mono" id="img-preview-note"></p>
+          <p class="hint" id="img-mp-hint" hidden></p>
+          <button id="img-change-file" class="link-btn" type="button">Change image</button>
+        </div>
+        <div id="img-folder-card" hidden>
+          <div class="file-name" id="img-folder-name"></div>
+          <div class="file-meta" id="img-folder-meta"></div>
+          <button id="img-change-folder" class="link-btn" type="button">Change folder</button>
+        </div>
+      </div>
+
+      <div class="card" id="img-batch-card" hidden>
+        <h3>Batch — enhance every image</h3>
+        <p class="hint" id="img-batch-scope">Top-level images only — subfolders are <strong>not</strong> scanned.</p>
+        <div id="img-batch-list" class="batch-list"></div>
+        <p class="hint" id="img-batch-projection"></p>
+        <p class="hint mono" id="img-batch-outdir"></p>
+        <div class="btn-row">
+          <button id="img-batch-btn" class="primary" type="button" title="Enhance every listed image, one at a time (Esc cancels)">Enhance all</button>
+          <button id="img-batch-cancel" class="danger" type="button" title="Stop the current image and the rest of the queue (Esc)" hidden>Cancel batch</button>
+        </div>
+        <div id="img-batch-progress" hidden>
+          <div class="progress-head">
+            <span id="img-batch-phase" class="mono"></span>
+            <span id="img-batch-timing" class="mono dim"></span>
+          </div>
+          <div class="progress-track"><div id="img-batch-fill" class="progress-fill"></div></div>
+        </div>
+        <div id="img-batch-summary" class="batch-summary" hidden></div>
+      </div>
+
+      <div class="card" id="img-action-card" hidden>
+        <h3>Enhance</h3>
+        <p class="hint" id="img-plan"></p>
+        <div class="btn-row">
+          <button id="img-enhance-btn" class="primary" type="button" title="Run the selected model on this image (Esc cancels)">Enhance image</button>
+          <button id="img-cancel-btn" class="danger" type="button" title="Stop the current job (Esc)" hidden>Cancel</button>
+        </div>
+        <p class="hint mono" id="img-output-name"></p>
+      </div>
+
+      <div class="card" id="img-result-card" hidden>
+        <h3>Before / after</h3>
+        <div class="compare-head">
+          <div class="seg" role="group" aria-label="Comparison zoom">
+            <button id="img-zoom-fit" class="seg-btn active" type="button" title="The whole image, scaled to fit. Good for colour, tone and 'has it gone plastic'.">Fit</button>
+            <button id="img-zoom-100" class="seg-btn" type="button" title="A centre crop at the output's own pixel scale — the only honest way to judge an upscale, because Fit throws the new pixels away again.">1:1 detail</button>
+          </div>
+          <span class="hint mono" id="img-compare-note"></span>
+        </div>
+        <div id="img-compare" class="compare-wrap">
+          <img id="img-after" alt="Enhanced result" />
+          <div id="img-before-clip" class="compare-clip"><img id="img-before" alt="Original for comparison" /></div>
+          <div id="img-handle" class="compare-handle" aria-hidden="true"></div>
+        </div>
+        <input type="range" id="img-wipe" min="0" max="100" value="50" aria-label="Before/after wipe position" />
+        <div class="compare-legend"><span>◀ Original</span><span>Enhanced ▶</span></div>
+        <div class="btn-row">
+          <button id="img-open-result" class="primary alt" type="button">Open result</button>
+          <button id="img-show-folder" class="link-btn" type="button">Show in folder</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card progress-card" id="progress-card" hidden>
+      <div class="progress-head">
+        <span id="progress-phase">Working…</span>
+        <span><span id="progress-elapsed" class="mono dim"></span> <span id="progress-pct" class="mono"></span></span>
+      </div>
+      <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+      <div id="progress-detail" class="progress-detail mono"></div>
+      <div class="btn-row" id="done-row" hidden>
+        <button id="open-result" class="primary" type="button">Open result</button>
+        <button id="show-folder" class="link-btn" type="button">Show in folder</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: presets + options -->
+  <section class="pane pane-right">
+    <div id="video-right">
+    <div class="preset-row">
+      <button class="preset-card" id="preset-home" type="button">
+        <strong>Home video clean-up</strong>
+        <span>Deblock + light denoise + deband + gentle sharpen + deinterlace. Keeps faces natural.</span>
+      </button>
+      <button class="preset-card" id="preset-film" type="button">
+        <strong>Film remaster</strong>
+        <span>Grain-respecting: deblock only, x265 quality encode. No smoothing.</span>
+      </button>
+      <button class="preset-card" id="preset-minidv" type="button">
+        <strong>MiniDV / camcorder tape</strong>
+        <span>Interlaced tape: deinterlace + light denoise + deband. DV / Digital8.</span>
+      </button>
+      <button class="preset-card" id="preset-vhs" type="button">
+        <strong>VHS / 8mm</strong>
+        <span>Heavy analog noise: deinterlace + strong denoise + light grain to mask.</span>
+      </button>
+    </div>
+
+    <div class="card profile-bar">
+      <div class="profile-head">
+        <h3>My profiles</h3>
+        <div class="row">
+          <input type="text" id="profile-name" placeholder="Name current settings…" maxlength="40" />
+          <button id="profile-save" class="link-btn" type="button" title="Save every current option as a named profile">Save</button>
+          <button id="profile-export" class="link-btn" type="button" title="Export all saved profiles to a .json file you can back up or share">Export</button>
+          <button id="profile-import" class="link-btn" type="button" title="Import profiles from a .json file (merges with your existing ones)">Import</button>
+        </div>
+      </div>
+      <div id="profile-chips" class="profile-chips"></div>
+    </div>
+
+    <details class="section" open>
+      <summary>Output</summary>
+      <div class="grid2">
+        <label>Container
+          <select id="opt-container"><option value="mkv">MKV</option><option value="mp4">MP4</option></select>
+        </label>
+        <label>Codec
+          <select id="opt-codec"><option value="x265">HEVC / x265</option><option value="x264">H.264 / x264</option><option value="av1">AV1 (smaller files)</option></select>
+        </label>
+        <label title="Lower = better quality and bigger files. 18 = visually lossless, 21 = great, 26 = streaming quality">Quality (CRF) <span id="crf-label" class="mono">21</span>
+          <input type="range" id="opt-crf" min="14" max="32" value="21" />
+        </label>
+        <label title="Slower presets squeeze more quality into the same file size. Affects encode time, not playback">Speed preset
+          <select id="opt-preset">
+            <option value="veryfast">Very fast</option><option value="fast">Fast</option>
+            <option value="medium" selected>Medium</option><option value="slow">Slow</option>
+          </select>
+        </label>
+        <label>Encoder
+          <select id="opt-gpu">
+            <option value="auto" selected>Auto (GPU if available)</option>
+            <option value="nvenc">NVENC</option><option value="qsv">QSV</option>
+            <option value="amf">AMF</option><option value="cpu">CPU</option>
+          </select>
+        </label>
+        <label class="check" title="Output 10-bit HEVC/AV1 — smoother gradients and far less banding in skies/skin, even from an 8-bit source. Widely supported on modern players. (Applies to HEVC/AV1, not H.264.)"><input type="checkbox" id="opt-tenbit" /> 10-bit <em>smoother gradients</em></label>
+      </div>
+    </details>
+
+    <details class="section" open>
+      <summary>Clean-up</summary>
+      <div class="grid2">
+        <label title="For old camcorder / MiniDV / Hi8 / DVD footage that shows comb lines on motion. Smart (bwdif) is best quality; only touches frames flagged interlaced, so it's safe to leave on.">Deinterlace
+          <select id="opt-deinterlace">
+            <option value="off" selected>Off</option>
+            <option value="bwdif">Smart (bwdif)</option>
+            <option value="yadif">Fast (yadif)</option>
+          </select>
+        </label>
+        <label title="Light = fast hqdn3d, fine for most camcorder noise. Best = nlmeans, beautiful but CPU-bound and VERY slow on long videos">Denoise
+          <select id="opt-denoise">
+            <option value="off" selected>Off</option>
+            <option value="light">Light (fast)</option>
+            <option value="strong">Strong</option>
+            <option value="nlmeans">Best (very slow)</option>
+          </select>
+        </label>
+        <label>Resize to
+          <select id="opt-height">
+            <option value="source" selected>Keep source</option>
+            <option value="720">720p</option><option value="1080">1080p</option>
+            <option value="1440">1440p</option><option value="2160">4K (2160p)</option>
+          </select>
+        </label>
+        <label title="ADDS synthetic film grain to the final image — restores a filmic look and hides the 'waxy/plastic' result of heavy denoise/sharpen/upscale. 'Off' = add none.">Add film grain
+          <select id="opt-grain">
+            <option value="off" selected>Off</option>
+            <option value="light">Light</option>
+            <option value="medium">Medium</option>
+            <option value="strong">Strong</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="opt-deblock" /> Deblock <em>compression squares</em></label>
+        <label class="check"><input type="checkbox" id="opt-deband" /> Deband <em>sky/gradient stripes</em></label>
+        <label class="check"><input type="checkbox" id="opt-sharpen" /> Sharpen <em>contrast-adaptive</em></label>
+        <label class="check"><input type="checkbox" id="opt-stabilise" /> Stabilise <em>two-pass, for shaky footage</em></label>
+      </div>
+    </details>
+
+    <details class="section" id="ai-section">
+      <summary>AI enhance <span class="badge" id="ai-badge">not installed</span></summary>
+      <div id="ai-installer">
+        <p class="hint">One-off download (~1.8 GB): VapourSynth + vs-mlrt GPU runtime + model pack
+        (DPIR deblock/denoise, RealESRGAN, Real-CUGAN). Runs on the GPU via DirectML.</p>
+        <button id="ai-install-btn" class="primary" type="button">Install AI pack</button>
+      </div>
+      <div id="ai-controls" hidden>
+        <div class="grid2">
+          <label>Upscale model
+            <select id="opt-ai-upscale">
+              <option value="off" selected>Off (no AI upscaling)</option>
+              <option value="liveaction2x">Live-action 2× (SPAN) — best for real footage · NON-COMMERCIAL ONLY</option>
+              <option value="animevideo2x">RealESRGAN AnimeVideo 2× — fast (anime)</option>
+              <option value="cugan2x">Real-CUGAN 2× — sharper (anime)</option>
+              <option value="custom">Custom ONNX (advanced — only if you've added one)</option>
+            </select>
+            <small class="hint" id="ai-up-desc"></small>
+          </label>
+          <label>AI repair (DPIR)
+            <select id="opt-ai-dpir">
+              <option value="off" selected>Off</option>
+              <option value="deblock">Deblock — remove MPEG/DVD blocking</option>
+              <option value="denoise">Denoise — clean tape/sensor noise</option>
+              <option value="both">Deblock + denoise — both passes</option>
+            </select>
+            <small class="hint" id="ai-dpir-desc"></small>
+          </label>
+          <label>Smooth motion (RIFE)
+            <select id="opt-ai-rife">
+              <option value="off" selected>Off</option>
+              <option value="2x">2× frame rate</option>
+              <option value="4x">4× frame rate</option>
+            </select>
+            <small class="hint" id="ai-rife-desc"></small>
+          </label>
+        </div>
+        <p class="hint">AI renders replace the ffmpeg deblock/denoise (deband, sharpen, resize and
+        HDR still apply). First run loads models — expect a slow start; always preview first.
+        For home movies/films use <strong>Live-action 2×</strong> (model: 2xLiveActionV1_SPAN by
+        jcj83429, CC-BY-NC-SA — fetched on first use, ~1.7 MB). The other upscalers are anime-trained.
+        <strong>RIFE</strong> multiplies the frame rate for smoother motion. To use a different model,
+        drop an <span class="mono">.onnx</span> into the <span class="mono">custom</span> subfolder
+        (Open models folder) and pick <em>Custom ONNX</em>.</p>
+        <button id="ai-folder-btn" class="link-btn" type="button">Open models folder</button>
+      </div>
+    </details>
+
+    <details class="section" id="restore-section">
+      <summary>Restore — film &amp; tape <span class="badge ok" id="restore-badge">basic</span></summary>
+      <div class="grid2">
+        <label class="check" title="Equalises brightness across frames — fixes old-film flutter/flicker."><input type="checkbox" id="opt-deflicker" /> Deflicker <em>old-film flutter</em></label>
+        <label class="check" title="Auto levels + white balance over time — lifts faded/low-contrast footage. Auto-levels, not full dye-fade recovery."><input type="checkbox" id="opt-autocolour" /> Restore faded colour <em>auto levels/WB</em></label>
+        <label class="check" title="FFT denoise + gentle band-limit on the audio track — tames tape hiss/hum. Re-encodes audio."><input type="checkbox" id="opt-audioclean" /> Clean audio <em>hiss / hum</em></label>
+        <label class="check" title="EBU R128 loudness normalisation — makes quiet, uneven old audio consistently audible. The single biggest clarity win for old recordings."><input type="checkbox" id="opt-audioloudnorm" /> Normalise loudness <em>even, audible</em></label>
+        <label class="check" title="Reduce harsh 'sss' sibilance on voices."><input type="checkbox" id="opt-audiodeess" /> De-ess <em>tame sibilance</em></label>
+      </div>
+      <p class="hint">The three above need no extra download. The tools below need the restoration pack
+      (VapourSynth plugins, ~10–15 MB): dust &amp; scratch removal, motion-compensated denoise,
+      dot-crawl and film-weave fixes.</p>
+      <div id="restore-installer">
+        <button id="restore-install-btn" class="primary" type="button">Install restoration pack</button>
+      </div>
+      <div id="restore-controls" hidden>
+        <div class="grid2">
+          <label class="check" title="Motion-compensated removal of dust/dirt blotches (RemoveDirt). CPU-heavy."><input type="checkbox" id="opt-removedust" /> Remove dust &amp; dirt <em>blotches</em></label>
+          <label class="check" title="Removes vertical line scratches (DeScratch)."><input type="checkbox" id="opt-removescratches" /> Remove scratches <em>vertical lines</em></label>
+          <label title="Motion-compensated temporal denoise (MVTools MDegrain) — the best grain reduction, preserves detail. CPU-heavy.">Motion denoise (MC)
+            <select id="opt-mcdenoise">
+              <option value="off" selected>Off</option>
+              <option value="light">Light</option>
+              <option value="strong">Strong</option>
+            </select>
+          </label>
+          <label class="check" title="Removes NTSC dot-crawl / rainbow on composite captures (DotKill)."><input type="checkbox" id="opt-derainbow" /> De-rainbow <em>VHS dot-crawl</em></label>
+          <label class="check" title="Steadies film gate-weave / jitter (MVTools DePan). For film, not handheld shake — use Stabilise for that."><input type="checkbox" id="opt-filmweave" /> Steady film weave <em>gate jitter</em></label>
+        </div>
+        <p class="hint">These run in the VapourSynth pass (so they trigger a vspipe render). Always preview
+        first — dust/denoise/weave are CPU-heavy, and the first run is slow.</p>
+      </div>
+    </details>
+
+    <details class="section">
+      <summary>HDR <span class="badge warn" id="hdr-badge">unverified</span></summary>
+      <label class="check"><input type="checkbox" id="opt-hdr" disabled /> SDR &rarr; HDR10 <em>inverse tonemap (approximation)</em></label>
+      <p class="hint" id="hdr-hint">HDR is locked until a 10 s HDR check renders non-blank on this
+      machine (this box has history here).</p>
+      <button id="hdr-check-btn" class="link-btn" type="button" disabled>Run HDR check on this file</button>
+    </details>
+
+    <details class="section">
+      <summary>Advanced</summary>
+      <label>Output folder <span class="hint-inline">(blank = next to source)</span>
+        <div class="row"><input type="text" id="opt-outdir" placeholder="Same folder as the source file" />
+        <button id="pick-outdir" class="link-btn" type="button">Pick…</button></div>
+      </label>
+      <label class="check"><input type="checkbox" id="opt-autoopen" checked /> Auto-open previews when done</label>
+    </details>
+    </div><!-- /#video-right -->
+
+    <div id="images-right" hidden>
+      <div class="card" id="img-ai-gate" hidden>
+        <h3>AI pack required</h3>
+        <p class="hint" style="margin-top:0">Images run on the same VapourSynth + vs-mlrt GPU stack as
+        the video AI path — one-off download (~1.8 GB). Without it only <em>Off</em> (plain format
+        conversion) will work.</p>
+        <button id="img-ai-install-btn" class="primary" type="button">Install AI pack</button>
+      </div>
+
+      <div class="card" id="img-engine-gate" hidden>
+        <h3>Image engine missing</h3>
+        <p class="hint" style="margin-top:0">This build's engine has no <span class="mono">render_image</span>
+        — Enhance will report the same thing rather than doing anything. Browsing, probing and the
+        options below all work; only the render is unavailable.</p>
+      </div>
+
+      <details class="section" open>
+        <summary>Model <span class="badge" id="img-ai-badge">…</span></summary>
+        <div class="grid2">
+          <label>Upscale model
+            <select id="opt-img-model">
+              <option value="photo" selected>Photo — scanned prints &amp; old photos (default)</option>
+              <option value="scan">Scan — already-clean, sharp scans</option>
+              <option value="general">Fast 2× — anime-trained, quickest</option>
+              <option value="anime">Anime / illustration (Real-CUGAN)</option>
+              <option value="custom">Custom ONNX (advanced — only if you've added one)</option>
+              <option value="off">Off — no upscaling</option>
+            </select>
+            <small class="hint" id="img-model-desc"></small>
+          </label>
+          <label>Neural repair (DPIR)
+            <select id="opt-img-dpir">
+              <option value="off" selected>Off</option>
+              <option value="deblock">Deblock — remove JPEG/compression blocking</option>
+              <option value="denoise">Denoise — clean scanner/sensor noise</option>
+              <option value="both">Deblock + denoise — both passes</option>
+            </select>
+            <small class="hint" id="img-dpir-desc"></small>
+          </label>
+        </div>
+        <p class="hint">Repair runs <strong>before</strong> the upscale, so an upscaler isn't handed
+        artefacts to magnify. No purpose-built old-<em>scan</em> model exists in ONNX today: Photo is
+        trained on <em>web</em> damage (JPEG, blur, noise), not scanner damage (dust, scratches, dye
+        fade). It's the closest fit, not a match — judge it on the 1:1 view, not the thumbnail.</p>
+      </details>
+
+      <details class="section" open>
+        <summary>Output</summary>
+        <div class="grid2">
+          <label title="PNG = lossless, big. JPEG = small, lossy. TIFF = archival, biggest.">Format
+            <select id="opt-img-format">
+              <option value="png" selected>PNG — lossless</option>
+              <option value="jpg">JPEG — small file</option>
+              <option value="tiff">TIFF — archival</option>
+            </select>
+          </label>
+          <label title="Run the model at its full scale for detail, then downsample to this. The model still renders at full size — this only sets what gets SAVED.">Target resolution
+            <select id="opt-img-target">
+              <option value="native" selected>Native — whatever the model outputs (default)</option>
+              <option value="2x">2× the source</option>
+              <option value="1x">1× — same size as the source</option>
+              <option value="4k">4K — 3840 px long edge</option>
+              <option value="8k">8K — 7680 px long edge</option>
+              <option value="custom">Custom long edge…</option>
+            </select>
+            <small class="hint" id="img-target-desc"></small>
+          </label>
+          <label id="img-targetpx-row" hidden title="The LONG edge in pixels. The short edge follows the source's aspect ratio.">Custom long edge <span class="hint-inline">(px)</span>
+            <input type="number" id="opt-img-targetpx" min="16" max="30000" step="1" value="4000" />
+          </label>
+          <label title="A safety net, not a hardware limit. Raise it if a render you want is being refused.">Size limit
+            <select id="opt-img-maxmp">
+              <option value="200" selected>200 MP — default</option>
+              <option value="400">400 MP</option>
+              <option value="800">800 MP</option>
+              <option value="1600">1600 MP</option>
+              <option value="0">No limit — let it try</option>
+            </select>
+            <small class="hint" id="img-maxmp-desc"></small>
+          </label>
+          <label id="img-quality-row" hidden title="92 is visually lossless for most photos. Below ~80 you're re-adding the artefacts the model just removed.">JPEG quality <span id="img-quality-label" class="mono">92</span>
+            <input type="range" id="opt-img-quality" min="1" max="100" value="92" />
+          </label>
+        </div>
+        <label class="check" title="Camera, lens, capture date, GPS and copyright are copied from the original after the render. Orientation is reset to upright, because the pixels have already been physically rotated — copying it verbatim would make viewers rotate a second time."><input type="checkbox" id="opt-img-keep-exif" checked /> Keep EXIF metadata <em>camera, date, GPS</em></label>
+        <label class="check" title="Transparency cannot travel through the model — the pipeline is YUV, which has no alpha plane. It is resampled from the original and merged back on afterwards. PNG and TIFF only; JPEG cannot store transparency."><input type="checkbox" id="opt-img-keep-alpha" checked /> Keep transparency <em>PNG/TIFF only</em></label>
+        <p class="hint"><strong>Target resolution runs the model at full scale, then downsamples
+        (Spline36).</strong> That's the point: a 4× render reduced to 2× holds more real detail than
+        a native 2× model. But be clear about what it does <em>not</em> do — <strong>the 4×
+        intermediate is what costs the RAM and the time; the target only sets what's saved.</strong>
+        A 10 MP photo still renders 236 MP internally and still needs ~6 GB of RAM whether you save
+        it at 236 MP or at 4K. It's the Size limit above, not the target, that decides whether a
+        render is allowed to start. Targets never upscale: ask for more than the model produces and
+        you get the model's native size.</p>
+        <label>Output folder <span class="hint-inline">(blank = next to source)</span>
+          <div class="row"><input type="text" id="opt-img-outdir" placeholder="Same folder as the source image" />
+          <button id="img-pick-outdir" class="link-btn" type="button">Pick…</button></div>
+        </label>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

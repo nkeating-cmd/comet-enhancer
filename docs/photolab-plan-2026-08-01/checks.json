@@ -1,0 +1,931 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "id": "gate-verdict-schema",
+      "claim": "One shared verdict schema governs both the M0 harness and M10's in-app Check mode, and it validates the required fields (seed, per-pair left_is, display.kernel, ms_to_decide, reduced, cohort, surface, run_kind).",
+      "cmd": "python3 tools/checks/verdict_schema.py --validate-schema",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "rung:data"]
+    },
+    {
+      "id": "gate-verdict-present",
+      "claim": "A well-formed validation verdict exists in the app data dir and is newer than the installed CometEnhancer.exe. PASS OR FAIL BOTH SATISFY THIS CHECK - it asserts the gate was RUN, not that it succeeded. M1 and M2 depend on this one only.",
+      "cmd": "python3 tools/checks/verdict_present.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "gate-verdict-passed",
+      "claim": "The newest upscale-surface verdict records at least 7 of 10 forced choices preferring the restored image (or the scaled threshold at n>=8 for a reduced denominator), on a cohort other than 'digital original'. M3 and every milestone after it depend on this.",
+      "cmd": "python3 tools/checks/verdict_passed.py --surface upscale --min-n 8 --reject-cohort digital-original",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "gate-verdict-cohort-recorded",
+      "claim": "Every verdict records a cohort drawn from the closed set {scanned-mono-print, scanned-colour-print, digital-original, web-sourced} and a run_kind of 're-sample' or 're-tune', and the run folder manifest records the sampling frame the draw came from. RT-3 J4: a perfectly blinded measurement of the wrong population is still the wrong answer, and re-sampling after a failure is statistically correct rather than gaming.",
+      "cmd": "python3 tools/checks/verdict_cohort.py --require-frame --require-run-kind",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "gating", "rung:data"]
+    },
+    {
+      "id": "gate-blind-protocol",
+      "claim": "The judging payload contains no filename, model name, parameter string or output path, and the verdict records seed, per-pair left/right assignment, display kernel and ms_to_decide - so the blinding is structural and a re-run is auditable.",
+      "cmd": "python3 tools/checks/gate_blind.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "rung:data"]
+    },
+    {
+      "id": "milestone-dependency-graph-enforced",
+      "claim": "No milestone is recorded done in .state.json while any predecessor named in BUILD-PLAN section 1's depends-on column is not done, and every depends-on token resolves to a real milestone id. checks.json has no depends_on field, so the dependency graph is enforced by this check or it is not enforced at all - which is exactly the class of 'strongly-worded sentence in a markdown file' that has been ignored four times.",
+      "cmd": "python3 tools/checks/milestone_graph.py --plan analysis/03-plan/BUILD-PLAN.md --state .state.json",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "gating", "behaviour", "rung:data"]
+    },
+    {
+      "id": "probe-ddcolor-flexible-inference",
+      "claim": "GO/NO-GO FOR THE WHOLE COLOUR FEATURE. A 512x512 vsmlrt.flexible_inference session on ddcolor.onnx creates and pulls one frame under ORT_DML fp32 with no tilesize, and vs-mlrt does not raise the output-divisibility error from vs_onnxruntime.cpp:366.",
+      "cmd": "python3 tools/probes/ddcolor_session.py --size 512",
+      "expect_exit": 0,
+      "expect_stdout_absent": "must be divisible",
+      "timeout_s": 900,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen", "gating"]
+    },
+    {
+      "id": "probe-bestsource-opens-16bit-tiff",
+      "claim": "GO/NO-GO FOR OPTION 3. core.bs.VideoSource opens a 16-bit rgb48le TIFF written by the app's own ffmpeg args, reports color_family RGB so the template's RGB branch is taken, and PlaneStats on the decoded frame are finite and non-flat. CLAUDE.md v0.10.0 records only PNG->RGB24 and JPEG->YUV420P8, and there is no imwri.",
+      "cmd": "python3 tools/probes/bestsource_tiff.py --write-16bit --expect-family RGB",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen", "gating"]
+    },
+    {
+      "id": "probe-ddcolor-variants",
+      "claim": "The DDColor ONNX variant survey exists: for every published or re-hosted DDColor artefact found - including ddcolor_paper_tiny (~220 MB) - the manifest records byte size, licence, host and commit pin, and names which variant ships. RT-3 J2: the 980 MB selection was made from one re-host during a session in which upstream research was blocked, and no variant search was performed.",
+      "cmd": "python3 tools/probes/ddcolor_variants.py --manifest tools/probes/out/ddcolor_variants.json --require-entry ddcolor_paper_tiny",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M0", "supply-chain", "licence", "behaviour", "rung:data"]
+    },
+    {
+      "id": "probe-colourise-upscale-coresident-vram",
+      "claim": "A single .vpy holding both a 512x512 DDColor fp32 session and the 4x upscaler at tile 256 pulls one frame on an IDLE RTX 4080 with peak VRAM under 10 GB. Option 3's Pass B' puts both sessions in one vspipe process and VapourSynth holds every filter instance for the script's lifetime; ARCHITECTURE:140 lists this unknown and M0-B does not probe it.",
+      "cmd": "python3 tools/probes/coresident_vram.py --idle-gpu-required --max-gb 10",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen", "gating"]
+    },
+    {
+      "id": "probe-vsmlrt-models-present",
+      "claim": "The installed models pack actually contains models/scunet and models/swinir - which ai_deps.ai_ready() and _step_done() cannot distinguish from a complete pack.",
+      "cmd": "python3 tools/probes/models_present.py --require scunet swinir",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "probe-ddcolor-ab-range",
+      "claim": "DDColor's ab output is in raw CIE units (PlaneStats min/max in the tens), not normalised to 0..1 or +/-0.5 - which decides two constants in the Lab Expr chain and whose failure mode is silent desaturation.",
+      "cmd": "python3 tools/probes/ddcolor_ab_range.py --assert raw-cie",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "probe-image-ram-constants",
+      "claim": "The RAM multiplier F, the transient ONNX-load constant C_transient and the resident constant C_resident for a colourise-on render are MEASURED from a real vspipe peak working set on a ~12 MP photo, not estimated from counting buffers.",
+      "cmd": "python3 tools/probes/ram_working_set.py --emit tools/probes/out/ram_constants.json",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M0", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "ram-probe-sanity-vs-machine-total",
+      "claim": "The RAM probe's reported peak is <= the machine's physical RAM and its free-RAM reading is within 2x of psutil.virtual_memory().available. The min-free-RAM sampler used in the 2026-07-18 test reported 138.9 GB on a 31.7 GB machine (CLAUDE.md:121) and is not to be trusted without this guard.",
+      "cmd": "python3 tools/probes/ram_working_set.py --selfcheck",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "probe-fp16-flatness",
+      "claim": "fp16 safety for DDColor, SwinIR and SCUNet is established by rendering each at fp16 and fp32 and comparing PlaneStats - confirming or refuting the architecture-class inference from the measured DAT solid-white failure.",
+      "cmd": "python3 tools/probes/fp16_flatness.py --models ddcolor swinir scunet",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "lab-groundtruth-selftest",
+      "claim": "The host-Python sRGB->Lab->sRGB reference for a 24-patch chart round-trips against OpenCV's own cvtColor to within 1e-4, so it is fit to be M5's frozen ground truth.",
+      "cmd": "python3 tools/probes/lab_groundtruth.py --selftest --tol 1e-4",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "rung:data"]
+    },
+    {
+      "id": "float-plane-extraction-harness-exists",
+      "claim": "tools/harness/planes.py can pull a GRAYS float plane containing NEGATIVE and >1.0 values out of vspipe into host numpy without going through y4m, and round-trips a synthetic ramp bit-exactly. Prerequisite of probe-ddcolor-ab-range, colour-no-nan-planes and colour-expr-matches-groundtruth - y4m is integer-only and cannot carry signed CIE a*/b*.",
+      "cmd": "python3 tools/checks/planes_harness.py --selftest --range -200 200",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "supply-pins-complete",
+      "claim": "Every runtime-downloaded artefact has a pinned URL, a SHA-256 and a byte count in ai_deps.PINS, and _download verifies the digest incrementally before os.replace.",
+      "cmd": "python3 tools/pin.py --verify-manifest",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "security", "supply-chain", "gating", "rung:data"]
+    },
+    {
+      "id": "supply-no-floating-resolution",
+      "claim": "No runtime code path selects a download by scanning releases. _resolve_asset, per_page, prerelease and any newest-asset regex are absent from every non-diagnostic path - reverting the pin table turns this red.",
+      "cmd": "python3 tools/checks/grep_gate.py --deny \"_resolve_asset\" --deny \"per_page\" --deny \"prerelease\" --in core/ai_deps.py",
+      "expect_exit": 0,
+      "expect_stdout_absent": "_resolve_asset",
+      "tags": ["milestone:M0", "security", "supply-chain", "gating"]
+    },
+    {
+      "id": "supply-https-only",
+      "claim": "Every URL in PINS is https and resolves to an allowlisted terminal host, and the redirect handler refuses a non-https Location - so an https->http downgrade cannot deliver a DLL.",
+      "cmd": "python3 tools/pin.py --check-hosts --assert-redirect-guard",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "security", "supply-chain", "rung:data"]
+    },
+    {
+      "id": "supply-7zr-pinned",
+      "claim": "7zr.exe has a PINS entry with a versioned URL and a SHA-256, and _ensure_7zr verifies the digest rather than returning early on os.path.isfile.",
+      "cmd": "python3 tools/checks/sevenzr_pinned.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "security", "supply-chain", "rung:data"]
+    },
+    {
+      "id": "toolpath-no-batch-extensions",
+      "claim": "Tool discovery accepts no .cmd or .bat extension and does not search a directory the app writes downloads into - so an ffmpeg.bat dropped in %APPDATA%\\CometEnhancer\\bin cannot be executed by the next render.",
+      "cmd": "python3 tools/checks/grep_gate.py --deny \"\\\\.cmd\" --deny \"\\\\.bat\" --in core/enhance_core.py --within-function _candidates",
+      "expect_exit": 0,
+      "expect_stdout_absent": ".bat",
+      "tags": ["milestone:M0", "security", "behaviour", "rung:data"]
+    },
+    {
+      "id": "extract-allowlist",
+      "claim": "Every archive is extracted to a staging directory and only allowlisted filenames are copied into AI_DIR and the plugins dir - so a substituted vsmlrt.7z cannot overwrite python.exe, python3*.dll or python3*._pth, and no wheel DLL lands in the globbed plugins directory unlisted. An unexpected member is logged and discarded.",
+      "cmd": "python3 tools/checks/extract_allowlist.py --hostile-member python.exe --hostile-member evil.dll",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "security", "supply-chain", "behaviour", "rung:data"]
+    },
+    {
+      "id": "onnx-no-external-data",
+      "claim": "No installed .onnx contains an external_data reference, and the loader rejects one if present - closing the arbitrary-file-read-into-a-tensor primitive without building any other ONNX-specific defence.",
+      "cmd": "python3 tools/checks/onnx_selfcontained.py --reject-external-data",
+      "expect_exit": 0,
+      "tags": ["milestone:M0", "security", "supply-chain", "rung:data"]
+    },
+    {
+      "id": "build-frozen-selftest",
+      "claim": "The frozen exe imports c2pa, resolves ffmpeg and finds its bundled UI, and build.ps1 fails the build when it does not - closing the PyInstaller-warns-and-exits-0 gap that no other gate can see.",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks/frozen_selftest.ps1",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M0", "milestone:M11", "build", "release-blocker", "host:windows", "rung:built"]
+    },
+    {
+      "id": "build-pip-step-checks-exitcode",
+      "claim": "build.ps1's pip bootstrap checks $LASTEXITCODE and retains its log rather than piping to Out-Null - a missing py, a pip failure or no network fails loudly instead of silently destroying the diagnostic.",
+      "cmd": "python3 tools/checks/grep_gate.py --deny \"pip install.*Out-Null\" --in build.ps1",
+      "expect_exit": 0,
+      "expect_stdout_absent": "Out-Null",
+      "tags": ["milestone:M0", "build"]
+    },
+
+    {
+      "id": "licence-no-nc-model-ids",
+      "claim": "No non-Tier-1 model identifier, licence string or re-host URL appears anywhere in core/, ui/, app.py, build.ps1 or installer.iss, and no facefusion-assets URL appears without a 40-hex commit pin. This is CHARTER F2's build gate and it guards every milestone after it.",
+      "cmd": "python3 tools/checks/licence_gate.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M1", "security", "licence"]
+    },
+    {
+      "id": "licence-liveaction-removed",
+      "claim": "2xLiveActionV1_SPAN, LIVEACTION_URL and ensure_liveaction_model are gone from the source tree and from the UI option list.",
+      "cmd": "python3 tools/checks/grep_absent.py --pattern \"2xLiveActionV1_SPAN|LIVEACTION_URL|ensure_liveaction_model|liveaction2x\" --paths core ui app.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M1", "licence"]
+    },
+    {
+      "id": "licence-tier1-manifest-complete",
+      "claim": "Every model identifier reachable from the source has a LICENCES.md row with an SPDX id in the Tier-1 set (CC-BY-4.0, BSD-3-Clause, Apache-2.0, MIT), a source URL and a SHA-256 - and for any re-hosted asset, both the upstream licence and the re-host's terms.",
+      "cmd": "python3 tools/checks/licence_manifest.py --tier1 CC-BY-4.0 BSD-3-Clause Apache-2.0 MIT",
+      "expect_exit": 0,
+      "tags": ["milestone:M1", "licence"]
+    },
+    {
+      "id": "licence-stale-profile-degrades-cleanly",
+      "claim": "A saved video profile naming the removed liveaction2x model raises a clear RuntimeError naming the licence and the alternatives - it does not silently fall through to a different model.",
+      "cmd": "python3 tools/checks/stale_profile.py --model liveaction2x",
+      "expect_exit": 0,
+      "tags": ["milestone:M1", "behaviour", "rung:data"]
+    },
+
+    {
+      "id": "batch-list-renders-no-throw",
+      "claim": "renderBatchList() builds a 47-row list without throwing, for files with and without a readable megapixel count, on the default 4x model - the ReferenceError confirmed at app.js:539,547,548 is gone. THIS CHECK MUST BE SHOWN RED AGAINST v0.11.0 BEFORE IT IS ACCEPTED GREEN.",
+      "cmd": "node tools/checks/batch_list_render.mjs",
+      "expect_exit": 0,
+      "tags": ["milestone:M2", "behaviour"]
+    },
+    {
+      "id": "js-no-img-mp-guard-identifier",
+      "claim": "The IMG_MP_GUARD fossil cannot return, and no hardcoded 4x-squared literal (f.mp * 16) survives in the batch list projection.",
+      "cmd": "python3 tools/checks/grep_absent.py --pattern \"IMG_MP_GUARD|mp \\\\* 16\" --paths ui",
+      "expect_exit": 0,
+      "tags": ["milestone:M2"]
+    },
+    {
+      "id": "css-no-undefined-var-fallbacks",
+      "claim": "Every var(--x, fallback) in app.css names a custom property declared in :root - closing the class that the undefined --ok at app.css:332 belongs to, not just that one instance.",
+      "cmd": "python3 tools/checks/css_vars.py --file ui/app.css",
+      "expect_exit": 0,
+      "tags": ["milestone:M2", "behaviour"]
+    },
+    {
+      "id": "css-contrast-aa-measured",
+      "claim": "Every text token in the UX-SPEC 6 block reaches 4.5:1 against --computed-card-hot #2E294E, every interactive boundary reaches 3.0:1, and the focus ring reaches 3.0:1 - computed, not asserted.",
+      "cmd": "python3 tools/checks/contrast.py --tokens ui/app.css --against 2E294E 17151F",
+      "expect_exit": 0,
+      "tags": ["milestone:M2", "a11y", "behaviour"]
+    },
+    {
+      "id": "css-forced-colors-block-present",
+      "claim": "A @media (forced-colors: active) block exists and gives .card, .section, .compare-wrap, .batch-list and every input an explicit CanvasText border, forces badges and state dots to carry text, and sets forced-color-adjust: none only on the photograph elements.",
+      "cmd": "python3 tools/checks/forced_colors.py --file ui/app.css",
+      "expect_exit": 0,
+      "tags": ["milestone:M2", "a11y"]
+    },
+    {
+      "id": "css-focus-visible-global",
+      "claim": "A global :focus-visible rule covers button, [href], input, select, textarea, summary and [tabindex], and the select/input outline:none rule is narrowed to :focus:not(:focus-visible).",
+      "cmd": "python3 tools/checks/focus_visible.py --file ui/app.css",
+      "expect_exit": 0,
+      "tags": ["milestone:M2", "a11y"]
+    },
+    {
+      "id": "ui-tokens-match-uxspec",
+      "claim": "Every token in UX-SPEC 6 is declared in ui/app.css with the same value, and no new CSS rule introduced by this increment uses a colour, radius or spacing literal instead of a token.",
+      "cmd": "python3 tools/checks/tokens_match.py --spec analysis/02-ux/UX-SPEC.md --css ui/app.css",
+      "expect_exit": 0,
+      "tags": ["milestone:M2", "milestone:M8", "a11y"]
+    },
+
+    {
+      "id": "settings-v011-vpy-byte-identical",
+      "claim": "With every new v0.12.0 option at its default, the .vpy emitted for a captured v0.11.0 settings blob is byte-identical to the v0.11.0 golden except for the two backend lines - so an existing settings.json produces v0.11.0 behaviour.",
+      "cmd": "python3 tools/checks/vpy_golden.py --golden tools/golden/v0.11.0.vpy",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "behaviour", "migration", "rung:data"]
+    },
+    {
+      "id": "degrade-vpy-valid",
+      "claim": "The {DEGRADE} slot emits a syntactically valid VapourSynth line for each of the five damage-repair options and an empty string for Off.",
+      "cmd": "python3 tools/checks/degrade_stage.py --all-modes",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "behaviour", "rung:data"]
+    },
+    {
+      "id": "degrade-vpy-no-format-braces",
+      "claim": "No stage string emitted into VPY_IMAGE_TEMPLATE contains an unescaped { or } - which str.format at render_image:1956 would raise on or silently corrupt.",
+      "cmd": "python3 tools/checks/no_format_braces.py --stages degrade dpir upscale resize",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "behaviour", "rung:data"]
+    },
+    {
+      "id": "degrade-model-set-is-1x-only",
+      "claim": "IMAGE_DEGRADE_MODELS contains only scale-1 models - so no 2x/3x/4x/8x SwinIR SR model can be selected as a cleaner and bypass _image_mp_guard, which reads scale for the upscale stage only.",
+      "cmd": "python3 tools/checks/degrade_scale.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "behaviour", "rung:data"]
+    },
+    {
+      "id": "degrade-missing-weight-fails-early",
+      "claim": "With a degrade model selected and its ONNX absent, render_image raises a human-readable error naming the missing file - it does not reach vspipe and surface as ffmpeg's 'invalid data on pipe:0' (the v0.6.3 failure mode).",
+      "cmd": "python3 tools/checks/degrade_missing_weight.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "behaviour", "rung:data"]
+    },
+    {
+      "id": "backend-split-be32-be16",
+      "claim": "The image template declares BE32 and BE16 and every emitted stage line names one of them explicitly - no stage inherits a template-level fp16 flag.",
+      "cmd": "python3 tools/checks/backend_split.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "behaviour", "rung:data"]
+    },
+    {
+      "id": "r5-one-stage2-model-enforced-in-engine",
+      "claim": "render_image RAISES when both imgRestore and imgDpir are non-off - contract R5 enforced at the engine boundary, not at the widget. A saved profile, an imported profile (import_profiles is profs.update with no validation, app.py:703-721), a restored settings.json or a direct render_image call all bypass the M8 single-select.",
+      "cmd": "python3 tools/checks/r5_single_stage2.py --opts imgRestore=scunet,imgDpir=both --expect-raise",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "behaviour", "rung:data"]
+    },
+    {
+      "id": "r5-no-two-generative-slots-in-emitted-vpy",
+      "claim": "For every combination of imgRestore x imgDpir x imgColourise the emitted .vpy contains at most one stage-2 model call. Closes the class at the artefact rather than at the two option parsers.",
+      "cmd": "python3 tools/checks/vpy_stage2_cardinality.py --sweep",
+      "expect_exit": 0,
+      "tags": ["milestone:M3", "milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "flat-backstop-covers-all-model-stages",
+      "claim": "_image_looks_flat fires when ANY neural stage ran, not only when the upscale model is non-off. render_image:2017 currently gates on `model != \"off\"`, so Option 3's Pass A (imgModel=off by construction) writes an unchecked master. Asserted by rendering with a stage forced to emit a constant plane.",
+      "cmd": "python3 tools/checks/flat_backstop_scope.py --stage degrade --model off --expect-raise",
+      "expect_exit": 0,
+      "timeout_s": 1200,
+      "tags": ["milestone:M3", "milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "degrade-render-scunet",
+      "claim": "A real photo renders end-to-end through SCUNet scunet_color_real_psnr at fp32 and the output is a readable image with the source's dimensions and non-flat PlaneStats.",
+      "cmd": "python3 tools/checks/render_case.py --case degrade-scunet",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M3", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "degrade-render-swinir",
+      "claim": "A real photo renders end-to-end through SwinIR colorCAR_DFWB_s126w7_SwinIR_M_jpeg30 at fp32 and the output is a readable image with the source's dimensions and non-flat PlaneStats.",
+      "cmd": "python3 tools/checks/render_case.py --case degrade-swinir",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M3", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+
+    {
+      "id": "resrgan-model-entry-complete",
+      "claim": "The Real-ESRGAN x4plus entry exists in PHOTO_MODELS with a PINS-pinned URL and SHA-256 (not merely a HEAD-verified size), in IMAGE_MODEL_SCALE as 4, in IMAGE_FP32_MODELS, in _image_upscale_stage's raw-ONNX tuple, and in LICENCES.md as BSD-3-Clause.",
+      "cmd": "python3 tools/checks/model_entry.py --model resrgan --scale 4 --licence BSD-3-Clause --require-sha256",
+      "expect_exit": 0,
+      "tags": ["milestone:M4", "behaviour", "supply-chain", "rung:data"]
+    },
+    {
+      "id": "resrgan-batch-rate-key-present",
+      "claim": "Every key in IMAGE_MODEL_SCALE has a matching entry in BATCH_SEC_PER_MP - closing the class, not just the Real-ESRGAN instance, so no model can silently break the batch ETA projection shipped at app.py:613.",
+      "cmd": "python3 tools/checks/batch_rate_keys.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M4", "behaviour", "rung:data"]
+    },
+    {
+      "id": "resrgan-render-4x-dims",
+      "claim": "A real photo renders through Real-ESRGAN x4plus and the output is exactly 4x the source in both dimensions.",
+      "cmd": "python3 tools/checks/render_case.py --case resrgan-4x --assert-scale 4",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M4", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "resrgan-fp32-not-flat",
+      "claim": "The Real-ESRGAN output is not a single-colour image from a detailed source - the fp16-overflow failure mode _image_looks_flat exists to catch.",
+      "cmd": "python3 tools/checks/render_case.py --case resrgan-4x --assert-not-flat",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M4", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+
+    {
+      "id": "colour-expr-matches-groundtruth",
+      "claim": "With DDColor bypassed and a known ab injected, the std.Expr Lab->sRGB chain reproduces the 24-patch colour chart within tolerance of the M0 host-Python ground truth - the colour maths is correct independently of the model.",
+      "cmd": "python3 tools/checks/lab_chain.py --reference tools/probes/out/lab_groundtruth.json --tol 0.004",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M5", "behaviour", "host:windows", "rung:dev-frozen", "gating"]
+    },
+    {
+      "id": "colour-groundtruth-isolates-resampler",
+      "claim": "lab_chain.py compares the .vpy Lab chain against the host reference using an IDENTICAL input plane (dumped from the .vpy, not independently resized in OpenCV). zimg's Bilinear anti-aliases a downscale and cv2.resize INTER_LINEAR does not, so an independently resized reference would fail for a resampling reason and be misdiagnosed as a colour-maths bug.",
+      "cmd": "python3 tools/checks/lab_chain.py --input-from-vpy --reference tools/probes/out/lab_groundtruth.json --tol 0.004",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M5", "behaviour", "host:windows", "rung:dev-frozen", "gating"]
+    },
+    {
+      "id": "colour-cbrt-operand-is-clamped",
+      "claim": "In the emitted fy expression the 1e-8 clamp is applied to the POW OPERAND, not to the comparison operand. 'x 1e-8 max 0.008856 >' is identically equal to 'x 0.008856 >' because 1e-8 < 0.008856, so the published form clamps nothing and leaves pow(negative, 1/3) exposed on Bicubic ringing.",
+      "cmd": "python3 tools/checks/colour_cbrt_clamp.py --emitted-expr fy",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "colour-chain-survives-negative-ylin",
+      "claim": "The Lab chain run on a clip deliberately containing negative linear-light Y (hard black/white edge through a Bicubic transfer conversion) produces a finite, non-NaN output. Regression guard for the pow-on-negative-base trap on a real input rather than a synthetic one.",
+      "cmd": "python3 tools/checks/colour_negative_y.py",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M5", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "colour-stage-omits-tilesize",
+      "claim": "The colourise stage builder never emits tilesize or overlap and never receives tile_kw - tiling DDColor is a correctness bug (global colour context split across tiles), not a tuning mistake.",
+      "cmd": "python3 tools/checks/grep_absent.py --pattern \"tilesize|overlap|tile_kw\" --paths core --within-function _image_colourise_stage",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "colour-stage-no-format-braces",
+      "claim": "No emitted colourise or Lab-chain string contains an unescaped { or }.",
+      "cmd": "python3 tools/checks/no_format_braces.py --stages colourise lab",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "colour-input-name-literal",
+      "claim": "flexible_inference is called with input_name left at its literal default 'input' and never None - None would call get_input_name -> import onnx, which is fatal in the embedded Python.",
+      "cmd": "python3 tools/checks/colour_input_name.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "colour-transfer-props-pinned",
+      "claim": "Every sRGB<->linear transfer conversion in the colourise stage is preceded by SetFrameProps(_Transfer=...) or RemoveFrameProps - because frame props take precedence over transfer_in_s and would double-apply a gamma on the way back out.",
+      "cmd": "python3 tools/checks/colour_transfer_props.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "colour-ab-props-stripped-and-range-pinned",
+      "claim": "Both flexible_inference outputs have _Matrix, _ColorRange, _Transfer, _Primaries and _ChromaLocation removed before resize, and the a_up/b_up resize calls pin range_in_s and range_s to the SAME value. zimg defaults GRAY to LIMITED range absent a _ColorRange prop, and a limited->full remap on signed CIE a*/b* is a silent 1.164x saturation boost plus a hue shift.",
+      "cmd": "python3 tools/checks/colour_ab_props.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "colour-ab-upsample-preserves-signed-values",
+      "claim": "Injecting a known signed ab pattern (values spanning -110..110) at 512x512 and upsampling to full resolution preserves the plane min/mean/max to within bilinear tolerance and does NOT rescale or offset them. Numeric guard that survives any future frame-prop change, unlike a source grep.",
+      "cmd": "python3 tools/checks/colour_ab_signed_roundtrip.py --inject-range -110 110 --tol 1e-3",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M5", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "colour-no-nan-planes",
+      "claim": "Every intermediate of the Lab chain has PlaneStatsAverage finite AND a NaN-mask fraction of exactly 0. PlaneStatsMin/Max CANNOT detect NaN - they are comparison reductions and every comparison against NaN is false, so a NaN never becomes the min or the max. The mask is Expr(p, 'x x != 1 0 ?') which is 1 exactly where p is NaN.",
+      "cmd": "python3 tools/checks/colour_nan.py --mode nan-mask --require-fraction 0",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M5", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "colour-runs-before-upscale",
+      "claim": "The {COLOURISE} slot appears after {DPIR} and before {UPSCALE} in VPY_IMAGE_TEMPLATE - contract R3, checked as a contract rather than trusted as an ordering.",
+      "cmd": "python3 tools/checks/template_order.py --order DEGRADE DPIR COLOURISE UPSCALE RESIZE",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "rung:data"]
+    },
+    {
+      "id": "colour-unreachable-without-orchestrator",
+      "claim": "_image_colourise_stage raises unless invoked through render_photo_pipeline's _stages path, and no imgColourise control exists in index.html before M8 - so between M5 and M6 the colour engine cannot write a lone, unlabelled, unrecorded colour file, which is the exact state CHARTER R5 forbids.",
+      "cmd": "python3 tools/checks/colour_reachability.py --html ui/index.html --expect-raise-outside-orchestrator",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "behaviour", "gating", "rung:data"]
+    },
+    {
+      "id": "model-assets-commit-pinned",
+      "claim": "Every HuggingFace model URL in PINS carries an immutable 40-hex commit SHA (not a branch or tag name), its recorded sha256 matches the LFS X-Linked-Etag, and stages[].model_sha256 in a written sidecar equals the PINS value. A re-tag upstream cannot change what is fetched.",
+      "cmd": "python3 tools/pin.py --check-hf-commit-pins --cross-check-sidecar",
+      "expect_exit": 0,
+      "tags": ["milestone:M5", "security", "supply-chain", "licence"]
+    },
+
+    {
+      "id": "colour-verdict-passed",
+      "claim": "The newest COLOUR-surface verdict records that Nic, shown 10 real monochrome family photos as mono-restoration vs colour-interpretation (randomised left/right, no labels), would show at least 7 of them to family. Charter criterion 1 is otherwise ungated: every colour check in this file passes on flawless CIELab arithmetic over muddy, plastic, unusable output.",
+      "cmd": "python3 tools/checks/verdict_passed.py --surface colour --min-n 8 --question would-show-family",
+      "expect_exit": 0,
+      "tags": ["milestone:M5.5", "behaviour", "host:windows", "rung:dev-frozen", "gating"]
+    },
+
+    {
+      "id": "pipeline-writes-declared-artefacts",
+      "claim": "render_photo_pipeline writes exactly the files the UI plan line names - master, mono deliverable, colour deliverable and their sidecars - and no others.",
+      "cmd": "python3 tools/checks/pipeline_artefacts.py",
+      "expect_exit": 0,
+      "timeout_s": 2400,
+      "tags": ["milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "master-tiff-16bit",
+      "claim": "The restoration master is a 16-bit RGB TIFF at the source's native resolution with scale 1, written with -compression_algo deflate - no generative stage has run before it is written.",
+      "cmd": "python3 tools/checks/master_format.py --require-compression deflate",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "master-depth-independent-of-source",
+      "claim": "The restoration master is written rgb48le even when the SOURCE is 8-bit - the master's depth follows the pipeline, not _image_is_deep(source). Regression against _image_out_args' source-follows-depth rule, which is correct for DELIVERABLES only.",
+      "cmd": "python3 tools/checks/master_depth.py --source tools/fixtures/8bit-jpeg.jpg --expect-pix-fmt rgb48le",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "master-roundtrip-bounded-16bit",
+      "claim": "RGBS -> YUV444P16 709/limited -> rgb48le TIFF -> BestSource -> RGBS differs by at most 2 LSB at 16 bits (PSNR >= 96 dB). Bit-exactness is IMPOSSIBLE here - limited-range 16-bit YUV holds 56064/65536 luma codes, so the map is not injective. The measured PSNR-inf at enhance_core.py:1464-1469 was an 8-bit round trip.",
+      "cmd": "python3 tools/checks/roundtrip_psnr.py --depth 16 --max-lsb 2 --min-psnr 96",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "master-roundtrip-bitexact-8bit",
+      "claim": "For an 8-bit source the master-pixels -> re-read-pixels round trip is still bit-exact (PSNR inf) with the 709/limited pinning on both ends - the property v0.10.0 measured and the regression guard for anyone who touches enhance_core.py:1481 or the ffmpeg scale=in_color_matrix pairing. Compares master pixels to re-read pixels, never camera-JPEG pixels, which are yuvj420p and cannot round-trip by construction.",
+      "cmd": "python3 tools/checks/roundtrip_psnr.py --depth 8 --require inf --compare master-vs-reread",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "exif-rotation-applied-exactly-once-end-to-end",
+      "claim": "An EXIF rotation=-90 portrait JPEG produces a deliverable whose PROBED display dimensions are portrait (h > w) and a master whose dimensions are landscape (raw orientation). Asserts the transpose fired exactly once across the whole pipeline - zero times is the live failure mode, because _image_rotation reads EXIF from its argument and the master TIFF carries none.",
+      "cmd": "python3 tools/checks/exif_once.py --fixture tools/fixtures/portrait-rot270.jpg --expect-master landscape --expect-delivery portrait",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "batch-item-failure-skips-not-aborts",
+      "claim": "A batch of 5 with a deliberately corrupt file at position 3 completes with 4 done and 1 failed - the one-bad-file-must-not-kill-the-run contract at app.py:568-578 survives the orchestrator.",
+      "cmd": "python3 tools/checks/batch_skip.py",
+      "expect_exit": 0,
+      "timeout_s": 2400,
+      "tags": ["milestone:M6", "behaviour", "host:windows", "rung:dev-frozen"]
+    },
+    {
+      "id": "mp-guard-text-branches",
+      "claim": "The megapixel guard's error text names the correct tile geometry for each active stage set - it does not claim 'the GPU only ever sees 256x256 tiles' when a 512x512 whole frame is also resident.",
+      "cmd": "python3 tools/checks/mp_guard_text.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "behaviour", "rung:data"]
+    },
+    {
+      "id": "batch-eta-const-plus-rate",
+      "claim": "BATCH_SEC_PER_MP has the const+rate shape on the Python side, env_info ships it, and app.js consumes the same shape - so a 200-photo batch of small snaps is not projected at near-zero with colourise on.",
+      "cmd": "python3 tools/checks/batch_eta_contract.py --js ui/app.js --py app.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "behaviour", "rung:data"]
+    },
+    {
+      "id": "batch-item-event-carries-all-artefacts",
+      "claim": "The per-item batch event carries files: [...] with every artefact the orchestrator wrote, retains file as files[0] for compatibility, and ui/app.js consumes the list shape - both ends checked, as batch-eta-const-plus-rate does. Option 3 returns 2-3 artefacts per item and app.py:583-589 currently emits one scalar path.",
+      "cmd": "python3 tools/checks/batch_item_event.py --js ui/app.js --py app.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "behaviour", "rung:data"]
+    },
+    {
+      "id": "ram-constants-are-measured",
+      "claim": "The RAM factor and the two ONNX-load constants in enhance_core.py cite the measurement file produced by probe-image-ram-constants - no estimated literal survives in the source.",
+      "cmd": "python3 tools/checks/ram_constants_sourced.py --measured tools/probes/out/ram_constants.json",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "behaviour", "rung:data"]
+    },
+    {
+      "id": "ram-model-uses-disjoint-peak-form",
+      "claim": "The RAM projection is max(C_transient, F*out_mp*12/1e9 + C_resident), not F*out_mp*12/1e9 + C. The ~2 GB protobuf parse in common/onnx_utils.cpp:94-128 happens at SESSION CREATE and the full-resolution Lab chain peaks during frame 0 - they are disjoint in time, so summing them over-projects by ~12% at 236 MP and by ~25% at 2 MP.",
+      "cmd": "python3 tools/checks/ram_model_shape.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "behaviour", "rung:data"]
+    },
+    {
+      "id": "ram-guard-refuses-nothing-it-refused-before",
+      "claim": "With colourise OFF, the set of (w,h,scale,max_mp) tuples the guard refuses is IDENTICAL to v0.11.0's over a swept grid. A RAM model that is too conservative is a capability regression, and CLAUDE.md:121 records that this guard already once refused renders for a fear that was measured false (the 236 MP render SUCCEEDED at 6.4 GB peak).",
+      "cmd": "python3 tools/checks/guard_refusal_parity.py --sweep --colourise off",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "behaviour", "rung:data"]
+    },
+    {
+      "id": "no-shell-pipeline",
+      "claim": "No render path constructs a cmd /c shell string. Reintroducing one turns this red - which is the point, since %-expansion in a filename is a live correctness bug and an injection primitive.",
+      "cmd": "python3 tools/checks/grep_gate.py --deny \"cmd /c\" --deny \"cmd.exe\" --in core/enhance_core.py --in app.py",
+      "expect_exit": 0,
+      "expect_stdout_absent": "cmd /c",
+      "tags": ["milestone:M6", "security", "behaviour"]
+    },
+    {
+      "id": "cancel-terminates-without-taskkill",
+      "claim": "Cancelling a running render terminates both pipeline processes directly and no taskkill /F /T call survives in the source - the workaround that existed only because cmd.exe interposed.",
+      "cmd": "python3 tools/checks/cancel_no_taskkill.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "security", "behaviour", "rung:data"]
+    },
+    {
+      "id": "ingest-rejects-hostile-paths",
+      "claim": "A UNC-rooted path (including the \\\\?\\UNC\\ form) is refused at drop, scan and render with a RefusalCard entry, and never reaches ffmpeg, BestSource or the pipeline.",
+      "cmd": "python3 tools/checks/ingest_guards.py --unc",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "security", "behaviour", "rung:data"]
+    },
+    {
+      "id": "subprocess-absolute-system-paths",
+      "claim": "No subprocess is launched by bare name. explorer and taskkill are invoked via %SystemRoot% absolute paths, so a planted explorer.exe in the working directory cannot be run.",
+      "cmd": "python3 tools/checks/grep_gate.py --deny \"\\\\[\\\"'\\\\]explorer\\\\[\\\"'\\\\]\" --deny \"\\\\[\\\"'\\\\]taskkill\\\\[\\\"'\\\\]\" --in app.py --in core/enhance_core.py",
+      "expect_exit": 0,
+      "expect_stdout_absent": "\"explorer\"",
+      "tags": ["milestone:M6", "security"]
+    },
+
+    {
+      "id": "migration-settings-downgrade-safe",
+      "claim": "A v0.12 settings.json survives a simulated v0.11.0 load_settings + save_ui_settings round trip with every v0.11.0-known key byte-identical - the whole-object replace at app.py:662-666 drops only the new keys, and nothing the user set in v0.11.0 is lost.",
+      "cmd": "python3 tools/checks/migration_settings.py --downgrade",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "migration", "behaviour", "rung:data"]
+    },
+    {
+      "id": "migration-profiles-schema-tolerant",
+      "claim": "Three profile fixtures - no schema key, schema:2, schema:3 - all import successfully and yield the same profile map; only the unknown schema emits a warning. Warn, never fail.",
+      "cmd": "python3 tools/checks/migration_profiles.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M6", "migration", "behaviour", "rung:data"]
+    },
+    {
+      "id": "sidecar-written-after-output-ok",
+      "claim": "No sidecar exists for a render that failed the output guard or the flat-output backstop - the write point is downstream of every delete path.",
+      "cmd": "python3 tools/checks/sidecar_ordering.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "behaviour", "rung:data"]
+    },
+    {
+      "id": "sidecar-path-is-appended",
+      "claim": "The sidecar path is outfile + '.c2pa.json', derived from the value _unique_path returned - so foo [restored].png and foo [restored].jpg in one folder get distinct, non-desynchronising records.",
+      "cmd": "python3 tools/checks/sidecar_naming.py --collision-case png-jpg",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "behaviour", "rung:data"]
+    },
+    {
+      "id": "sidecar-no-absolute-paths",
+      "claim": "Neither the sidecar JSON nor the embedded C2PA manifest contains a drive letter, a \\Users\\ segment, a UNC prefix, a machine name, a username or outDir - only filename and SHA-256. stages[].model_file is a BASENAME and engine.* carries extracted version numbers, never a raw vspipe/ffmpeg banner with its --prefix= configure line. NZ Privacy Act: manifests travel with the file.",
+      "cmd": "python3 tools/checks/sidecar_privacy.py --scope sidecar-and-manifest --assert-basename-only --assert-version-extracted",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "security", "privacy", "behaviour"]
+    },
+    {
+      "id": "sidecar-resolves-original-by-hash",
+      "claim": "The sidecar schema has no path-valued field, and 'Load the original this came from' resolves the source by SHA-256 over the sidecar's directory and the settings.json recent list - never by a stored path.",
+      "cmd": "python3 tools/checks/sidecar_resolve.py --no-path-field --resolve-by-hash",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "security", "privacy", "behaviour", "rung:data"]
+    },
+    {
+      "id": "uxspec-flow-e-amended",
+      "claim": "No behaviour-defining artefact still asserts that the sidecar names the source path, and UX-SPEC's R-6 states the SHA-256 lookup instead. Reverting the UX-SPEC amendment turns this check red. Scope is UX-SPEC and ui/ - the artefacts that DEFINE the behaviour - because BUILD-PLAN and this file necessarily quote the struck wording when explaining the amendment.",
+      "cmd": "python3 tools/checks/grep_gate.py --deny \"names the source path\" --deny \"names a path that exists on disk\" --require \"a file matching the recorded SHA-256 is found\" --in analysis/02-ux/UX-SPEC.md --in ui/",
+      "expect_exit": 0,
+      "expect_stdout_absent": "names the source path",
+      "tags": ["milestone:M7", "security", "privacy"]
+    },
+    {
+      "id": "sidecar-schema-1-valid",
+      "claim": "Every sidecar written validates against the schema-1 JSON Schema, including the structured synthesis object with separate luma_source and chroma_source rather than one scalar fraction, and the signing_cert_sha256 field.",
+      "cmd": "python3 tools/checks/sidecar_schema.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "behaviour", "migration", "rung:data"]
+    },
+    {
+      "id": "sidecar-unknown-fields-preserved",
+      "claim": "Reading and rewriting a sidecar containing an unknown field preserves that field - the forward-compatibility rule that stops a v0.13 record losing data when opened by v0.12.",
+      "cmd": "python3 tools/checks/sidecar_forward_compat.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "behaviour", "migration", "rung:data"]
+    },
+    {
+      "id": "prov-key-not-in-tree",
+      "claim": "No private key material exists anywhere in the repo or its history, and .gitignore covers *.key, *.pem, *.p12 and *.pfx. Committing a key turns this red.",
+      "cmd": "gitleaks detect --no-banner --redact --exit-code 1",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "security", "release-blocker"]
+    },
+    {
+      "id": "prov-key-per-install",
+      "claim": "The signing key is generated on first provenance write into %APPDATA%\\CometEnhancer\\c2pa\\ with a current-user ACL and 10-year validity, and its certificate SHA-256 appears in the sidecar as signing_cert_sha256 - no key is bundled by the installer.",
+      "cmd": "python3 tools/checks/prov_key_custody.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "security", "behaviour", "rung:data"]
+    },
+    {
+      "id": "prov-no-exif-passthrough",
+      "claim": "Rendered outputs carry no EXIF, GPS, camera serial or original timestamp from the source, and no -map_metadata or -movflags use_metadata_tags argument exists in any render path. Adding one turns this red.",
+      "cmd": "python3 tools/checks/no_exif_passthrough.py --assert-empty-metadata --deny-arg map_metadata",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "security", "privacy", "behaviour"]
+    },
+    {
+      "id": "prov-manifest-bytes-audited",
+      "claim": "The embedded manifest, dumped from a signed output, contains no path-like string, no username, no machine name and no ingredient title derived from the source filename - the c2pa Builder is explicitly configured rather than trusted to default safely.",
+      "cmd": "python3 tools/checks/audit_manifest.py tests/fixtures/signed.png",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "security", "privacy", "behaviour"]
+    },
+    {
+      "id": "lic-gpl-process-boundary",
+      "claim": "vsmlrt and vapoursynth are not importable from the host interpreter and no vs*.dll appears in the installer payload - the process boundary that is the only thing keeping GPL-3.0 code out of this app. Model hashes come from PINS, not from a host-side import.",
+      "cmd": "python3 tools/checks/gpl_boundary.py --no-host-import vsmlrt vapoursynth --no-payload-dll \"vs*.dll\"",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "security", "licence", "release-blocker"]
+    },
+    {
+      "id": "c2pa-absent-from-embedded-python",
+      "claim": "No import of c2pa, and no reference to it, appears in _VPY_PREAMBLE or any emitted .vpy - the embedded VapourSynth Python has no pip and c2pa must never be made reachable from it.",
+      "cmd": "python3 tools/checks/grep_absent.py --pattern \"c2pa\" --paths core --within VPY_IMAGE_TEMPLATE _VPY_PREAMBLE VPY_TEMPLATE",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "behaviour", "rung:data"]
+    },
+    {
+      "id": "c2pa-collect-binaries-present",
+      "claim": "build.ps1 passes --collect-binaries c2pa, AND the built onedir actually contains the c2pa Rust .pyd - because a source grep alone would not have caught the works-in-dev-dead-when-frozen failure this project already has one instance of.",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks/c2pa_frozen.ps1",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M0", "milestone:M7", "behaviour", "host:windows", "rung:built"]
+    },
+    {
+      "id": "c2pa-failure-keeps-image",
+      "claim": "When C2PA signing raises, the unsigned image and the JSON sidecar both survive, a warning is emitted, and the batch continues - a signature failure never deletes a good render.",
+      "cmd": "python3 tools/checks/c2pa_failure.py --inject-signing-error",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "behaviour", "rung:data"]
+    },
+    {
+      "id": "iptc-two-distinct-terms",
+      "claim": "The mono restoration carries algorithmicallyEnhanced and the colour derivative carries compositeWithTrainedAlgorithmicMedia - two distinct terms, both present in the current IPTC digitalsourcetype vocabulary snapshot, and the UI string matches the code.",
+      "cmd": "python3 tools/checks/iptc_terms.py --vocab tools/checks/data/iptc-digitalsourcetype.json",
+      "expect_exit": 0,
+      "tags": ["milestone:M7", "behaviour", "rung:data"]
+    },
+
+    {
+      "id": "ui-refusal-offers-resolve-to-controls",
+      "claim": "Every control_id named as an offer in the refusal catalogue exists in index.html, and every offer changes a real control - including R-6's 'Load the original this came from', which is rendered only when a file matching the recorded SHA-256 is found, and R-7 'network location' whose offer is 'Copy the file here first'. Permanent guard: the shipped megapixel guard once pointed at a control that did not exist for months (fixed 2026-07-18; this must not recur).",
+      "cmd": "python3 tools/checks/refusal_offers.py --catalogue ui/refusals.json --html ui/index.html",
+      "expect_exit": 0,
+      "tags": ["milestone:M8", "behaviour", "a11y"]
+    },
+    {
+      "id": "ui-damage-repair-single-select",
+      "claim": "Exactly one stage-2 control exists in the Images pane and #opt-img-dpir is gone - contract R5 made visible at the widget. The binding enforcement is r5-one-stage2-model-enforced-in-engine at M3; this check is the UI half, not the contract boundary.",
+      "cmd": "python3 tools/checks/single_stage2_control.py --html ui/index.html",
+      "expect_exit": 0,
+      "tags": ["milestone:M8", "behaviour"]
+    },
+    {
+      "id": "ui-colourise-panel-dl-structure",
+      "claim": "The three colourise claim rows are a <dl> with <dt>/<dd> pairs and the conditional orthochromatic warning is role=status - the relationship is structural, not visual (SC 1.3.1).",
+      "cmd": "python3 tools/checks/html_structure.py --rule colourise-dl",
+      "expect_exit": 0,
+      "tags": ["milestone:M8", "a11y"]
+    },
+    {
+      "id": "ui-aria-describedby-complete",
+      "claim": "Every option control in the Images pane - including the pre-existing #img-model-desc, #img-dpir-desc, #img-maxmp-desc and #img-target-desc, none of which is associated with anything today - is joined to its hint by aria-describedby.",
+      "cmd": "python3 tools/checks/aria_describedby.py --html ui/index.html",
+      "expect_exit": 0,
+      "tags": ["milestone:M8", "a11y"]
+    },
+    {
+      "id": "ui-narrow-560-no-overflow",
+      "claim": "At 560 CSS px - what the 1120px window produces at 200% zoom - every new component reflows without horizontal overflow: the ribbon wraps, the compare head's segs stack, the drawer goes full width.",
+      "cmd": "node tools/checks/narrow_reflow.mjs --width 560",
+      "expect_exit": 0,
+      "timeout_s": 300,
+      "tags": ["milestone:M8", "a11y", "behaviour"]
+    },
+
+    {
+      "id": "ui-compare-default-orig-mono",
+      "claim": "The three-way compare defaults to Orig - Mono, and when colourise was off the pair segmented control is not rendered at all.",
+      "cmd": "node tools/checks/compare_default.mjs",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "behaviour"]
+    },
+    {
+      "id": "ui-drawer-esc-does-not-cancel-job",
+      "claim": "With the provenance drawer open during a running job, Escape closes the drawer and does NOT call pywebview.api.cancel() - the global Esc handler checks for an open overlay first.",
+      "cmd": "node tools/checks/esc_overlay.mjs",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "behaviour", "a11y"]
+    },
+    {
+      "id": "ui-mode-toggle-is-radiogroup",
+      "claim": "The mode toggle is role=radiogroup with role=radio aria-checked children and no role=tablist survives - a tab pattern cannot express a control that switches two disjoint regions, and a third pill is being added.",
+      "cmd": "python3 tools/checks/html_structure.py --rule mode-radiogroup",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "a11y"]
+    },
+    {
+      "id": "ui-status-bar-live-region",
+      "claim": "#status-bar is role=status aria-live=polite for warn/success and role=alert aria-live=assertive for errors; #progress-detail is polite; #progress-pct is aria-hidden so percentages are not announced one by one.",
+      "cmd": "python3 tools/checks/live_regions.py --html ui/index.html --js ui/app.js",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "a11y", "behaviour"]
+    },
+    {
+      "id": "ui-never-colour-alone",
+      "claim": "Every state carried by colour - success, refused, failed, interpretive, will-run, locked - also carries a glyph or literal word, including the batch row markers currently delivered only by CSS ::after content.",
+      "cmd": "python3 tools/checks/colour_alone.py --html ui/index.html --css ui/app.css --js ui/app.js",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "a11y"]
+    },
+    {
+      "id": "prov-untrusted-copy-present",
+      "claim": "The provenance drawer states the certificate is self-signed and not from a public CA, in the words ARCHITECTURE requires - and the UX-SPEC copy deck carries the same strings. Reverting either turns this red.",
+      "cmd": "python3 tools/checks/grep_gate.py --require \"not issued by a public certificate authority\" --in ui/ --in analysis/02-ux/UX-SPEC.md",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "security", "ux"]
+    },
+    {
+      "id": "webview-open-file-guarded",
+      "claim": "Api.open_file refuses any extension outside the app's own output set, refuses .lnk and refuses UNC targets - and open_path uses explorer /select, for both branches with no os.startfile fallback.",
+      "cmd": "python3 tools/checks/api_open_file.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "security", "behaviour", "rung:data"]
+    },
+    {
+      "id": "webview-no-remote-content",
+      "claim": "No http or https subresource or navigation target exists anywhere in ui/, and index.html carries the CSP meta. Adding a remote script or stylesheet turns this red.",
+      "cmd": "python3 tools/checks/webview_posture.py --deny-remote --require-csp",
+      "expect_exit": 0,
+      "expect_stdout_absent": "http",
+      "tags": ["milestone:M9", "security"]
+    },
+    {
+      "id": "sidecar-read-is-defensive",
+      "claim": "Reading a sidecar that arrived with a dropped file applies a byte-size cap before parse, validates against schema 1 on READ, and renders every string through escapeHtml in text position - a 40 MB sidecar and a sidecar with a script-bearing stage name are both refused without throwing.",
+      "cmd": "node tools/checks/sidecar_hostile_read.mjs",
+      "expect_exit": 0,
+      "tags": ["milestone:M9", "security", "behaviour"]
+    },
+
+    {
+      "id": "check-mode-shares-verdict-schema",
+      "claim": "The in-app Check mode and the M0 harness read and write the same verdict schema module - a verdict written by either is accepted by the other and by gate-verdict-passed, for both the upscale and the colour surface.",
+      "cmd": "python3 tools/checks/verdict_schema.py --cross-accept",
+      "expect_exit": 0,
+      "tags": ["milestone:M10", "behaviour", "migration", "rung:data"]
+    },
+    {
+      "id": "check-mode-blind-payload",
+      "claim": "The in-app judging payload contains no filename, model name, parameter or output path, and the judged images' alt text is deliberately non-identifying ('Left version' / 'Right version').",
+      "cmd": "python3 tools/checks/gate_blind.py --surface app",
+      "expect_exit": 0,
+      "tags": ["milestone:M10", "behaviour", "a11y"]
+    },
+    {
+      "id": "check-mode-reduced-denominator",
+      "claim": "A folder with fewer than 10 readable images produces a refusal with two real offers, and a reduced run writes reduced:true with a proportionally scaled threshold that gate-verdict-passed rejects below n=8.",
+      "cmd": "python3 tools/checks/gate_reduced.py",
+      "expect_exit": 0,
+      "tags": ["milestone:M10", "behaviour", "rung:data"]
+    },
+
+    {
+      "id": "version-sync",
+      "claim": "app.py APP_VERSION, installer.iss AppVersion and the CLAUDE.md changelog heading all read 0.12.0.",
+      "cmd": "python3 tools/checks/version_sync.py --expect 0.12.0",
+      "expect_exit": 0,
+      "tags": ["milestone:M11"]
+    },
+    {
+      "id": "footprint-delta-under-limit",
+      "claim": "The installed footprint delta over v0.11.0 is at most 1.1 GiB = 1,181,116,006 bytes EXACTLY (binary gibibytes, PowerShell's native 1GB literal), and consists only of ONNX weight files - CHARTER guardrail metric 2. The unit is stated because the same model set passes at 1.086 GiB and breaches at 1.166 GB, and an unstated unit is not a guardrail.",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks/footprint.ps1 -MaxDeltaBytes 1181116006",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M11", "host:windows", "rung:installed"]
+    },
+    {
+      "id": "installed-end-to-end-artefacts",
+      "claim": "The INSTALLED exe, run against one real monochrome photo, writes the master, the mono deliverable, the colour deliverable and their sidecars - CHARTER criterion 1 says 'in the installed app' and until this check existed exactly one of the suite ran at rung:installed, and it was a disk-size measurement.",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks/installed_e2e.ps1",
+      "expect_exit": 0,
+      "timeout_s": 2400,
+      "tags": ["milestone:M11", "behaviour", "host:windows", "rung:installed"]
+    },
+    {
+      "id": "release-installer-attested",
+      "claim": "The shipped installer is either Authenticode-signed with a valid chain, or accompanied by a published SHA-256 file whose digest matches the installer bytes. Shipping neither turns this red.",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks/installer_attested.ps1",
+      "expect_exit": 0,
+      "timeout_s": 900,
+      "tags": ["milestone:M11", "security", "release-blocker", "host:windows", "rung:installed"]
+    },
+    {
+      "id": "build-exits-zero-with-stderr-redirected",
+      "claim": "build.ps1 exits 0 when stderr is redirected to a file - the regression test for the NativeCommandError trap fixed on 2026-07-16, which made every CI, log-file or agent-captured build report a false failure.",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/checks/build_stderr.ps1",
+      "expect_exit": 0,
+      "timeout_s": 1800,
+      "tags": ["milestone:M11", "behaviour", "host:windows", "rung:built"]
+    },
+    {
+      "id": "full-suite-green",
+      "claim": "Every check in this file has been executed on Nic's Windows host with no SKIPPED entries, and the runlog records the git SHA each check was green against so partial progress is bankable rather than requiring one sitting.",
+      "cmd": "python3 tools/checks/no_skips.py --runlog tools/checks/out/runlog.json --require-git-sha",
+      "expect_exit": 0,
+      "tags": ["milestone:M11", "behaviour", "host:windows"]
+    }
+  ]
+}

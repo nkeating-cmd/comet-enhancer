@@ -1,0 +1,30 @@
+# Comet Enhancer - build and runtime Python dependencies.
+#
+# WHY THIS EXISTS. Until v0.11.3 there was no manifest at all: pywebview was imported by app.py
+# and never installed or checked by either build script, Pillow was needed by assets/make_logo.py
+# and likewise unchecked, and the Python version was recorded only as an observation in a
+# markdown file. The build was therefore reproducible only on a machine that already had the
+# right things installed for reasons nobody had written down. `update.ps1` now verifies this
+# file during preflight.
+#
+#   py -m pip install -r requirements.txt
+#
+# Lower bounds, not pins. This is a single-developer desktop app, not a service: a hard pin
+# would mean stale security fixes in pywebview's WebView2 handling for no reproducibility gain
+# that matters here. `update.ps1 -SkipChecks` bypasses the check if a version fight ever blocks
+# a build.
+#
+# Python 3.12+ is the target. 3.10 works but the frozen build should match the version the
+# embedded VapourSynth interpreter expects.
+
+pywebview>=5.0        # the desktop shell (WebView2 on Windows); app.py
+pyinstaller>=6.0      # freezes the app; build.ps1
+Pillow>=10.0          # assets/make_logo.py generates the icon set; also the independent
+                      # reader used by tools/test_imagemeta.py to verify EXIF round-trips
+
+# NOT listed, deliberately:
+#   ffmpeg / ffprobe  - external binaries, discovered at runtime on PATH (see _candidates()).
+#                       The app degrades gracefully and reports their absence in env_info().
+#   VapourSynth       - installed into %APPDATA%\CometEnhancer by the in-app AI pack installer,
+#                       with its OWN embedded Python. Never a dependency of this interpreter.
+#   WebView2 Runtime  - ships with Windows 11; not pip-installable.
